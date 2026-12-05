@@ -19,8 +19,12 @@ can separate a UI problem from a data-source problem
 
 ### LibreNMS `validate.php` flags plugin tables
 
-Extra `wmng_*` tables and `utf8mb4_bin` JSON columns are expected. Do not change
-the JSON column collations to silence the warning
+Extra `wmng_*` tables (`wmng_maps`, `wmng_nodes`, `wmng_links`,
+`wmng_map_templates`, `wmng_map_versions`, `wmng_map_favorites`) and
+`utf8mb4_bin` JSON columns are expected. When `validate.php` asks "Attempt to fix
+this issue (y or n)?", answer **n**: its fix drops every `wmng_*` table, which
+deletes all maps, templates, saved versions and favorites. Do not change the JSON
+column collations to silence the warning
 ([installation note](docs/INSTALL.md#diagnostics-and-targeted-recovery)).
 
 ### Large maps use Canvas 2D
