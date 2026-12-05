@@ -45,7 +45,8 @@ Run after install or upgrade:
    `LIBRENMS_PATH=/opt/librenms php verify-deployment.php --json` and confirm
    every reported check is `ok`.
 8. Run LibreNMS `validate.php`; `wmng_*` extra-table warnings are expected unless
-   you are uninstalling.
+   you are uninstalling. Answer **n** if it offers to fix them, because the fix
+   drops the plugin tables.
 9. Treat `utf8mb4_bin` collation warnings on `wmng_map_templates.config`,
    `wmng_nodes.meta`, `wmng_maps.options`, and `wmng_links.style` as expected
    MySQL/MariaDB JSON-column behavior. Do not change those collations.

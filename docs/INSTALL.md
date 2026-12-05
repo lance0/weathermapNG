@@ -310,7 +310,9 @@ From the checkout under the runtime user,
 | CLI healthy, browser stale or denied | Check the actual HTTP response, login state, root/persistent environment and FPM configuration; refresh web workers. |
 | Real traffic missing | Check port associations and runtime-user access to the configured LibreNMS RRD directory; compare with demo mode. |
 
-LibreNMS `validate.php` may report plugin-owned extra tables. Its `utf8mb4_bin`
+LibreNMS `validate.php` may report the six plugin-owned `wmng_*` tables as extra
+tables and offer to fix them. Answer **n**: the fix drops those tables and deletes
+every map, template, saved version and favorite. Its `utf8mb4_bin`
 collation warnings for JSON columns `wmng_map_templates.config`, `wmng_nodes.meta`,
 `wmng_maps.options`, and `wmng_links.style` are expected MySQL/MariaDB JSON behavior.
 Do not change JSON column collations merely to silence those warnings.
@@ -322,7 +324,7 @@ or writing.** Its old JSON format omitted templates, saved versions, and plugin
 settings, and its restore was unsafe. Existing files remain untouched; individual
 map JSON exports are useful for sharing, but are not a complete recovery backup.
 
-Back up a consistent **full LibreNMS database**, including the five `wmng_*`
+Back up a consistent **full LibreNMS database**, including the six `wmng_*`
 tables and the `plugins` row/settings, together with matching application source
 and configuration. Pause user writes and scheduled/dispatcher work while taking
 the set; use your database's consistent-backup procedure for nontransactional
@@ -382,7 +384,7 @@ For recovery, keep the running database intact while validating a separate targe
    ownership, and run the matching release's `quick-install.sh`. In Docker, start
    the matching image with the restored data/source/hook mounts and fail-stop
    setting. Keep workers from accessing the original database during validation.
-4. Run the report, compare all five plugin tables and plugin settings/IDs against
+4. Run the report, compare all six plugin tables and plugin settings/IDs against
    the backup, and verify maps, links, custom templates, saved versions, effective
    settings, and authenticated editor/embed access. Switch traffic only after
    those checks pass; retain the original backup and previous environment.
