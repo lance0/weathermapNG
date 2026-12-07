@@ -8,7 +8,17 @@ export LIBRENMS_PATH="${LIBRENMS_PATH:-/opt/librenms}"
 if [ "$(id -u)" -eq 0 ]; then
     if [ -f /.dockerenv ] || grep -q docker /proc/1/cgroup 2>/dev/null; then
         id librenms >/dev/null
-        printf -v install_command 'exec env LIBRENMS_PATH=%q bash %q' "$LIBRENMS_PATH" "$PLUGIN_DIR/quick-install.sh"
+        # `su -l` resets the environment. The container init hook runs before
+        # LibreNMS writes .env, so the database settings it exports are the
+        # only ones available; carry them through the privilege drop.
+        env_args=()
+        for var in DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD; do
+            if [ -n "${!var+x}" ]; then
+                printf -v pair '%s=%q' "$var" "${!var}"
+                env_args+=("$pair")
+            fi
+        done
+        printf -v install_command 'exec env LIBRENMS_PATH=%q %s bash %q' "$LIBRENMS_PATH" "${env_args[*]}" "$PLUGIN_DIR/quick-install.sh"
         exec su -l librenms -s /bin/bash -c "$install_command"
     fi
     echo 'Error: Do not run quick-install.sh as root; run it as the LibreNMS user.' >&2
