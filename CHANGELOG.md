@@ -32,6 +32,7 @@ No manual migration or configuration change is required.
 - Preserve every node `meta` key on editor save, node apply, duplicate and JSON export. Previously only `interface_id` survived, which discarded `sub_map_id`, tooltips and per-node style.
 
 ### Fixed
+- Convert LibreNMS port RRD octet counters to bits once in `RrdDataService`, matching LibreNMS port graphs (`×8`). Link labels, node totals, utilization percentages and threshold colors were 8× low for real ports (GitHub #87).
 - Render link alert badges again: the API emitted `alert_count`/`alert_severity` while the embed read `count`/`severity`, so port alerts never showed on links. Both node and link alerts now expose `{count, severity}`, with the old `alert_*` keys retained as aliases and a regression test.
 - Normalize per-node style meta before validation and on every write path (save, import, node PATCH, version snapshot). A stored or imported value like `color: "red"` used to fail the next whole-map save with a 422 the editor could not explain; it is now dropped, while unknown meta keys survive.
 - Draw straight-link labels and alert badges at the real midpoint instead of the destination node.
