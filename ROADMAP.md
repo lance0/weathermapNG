@@ -2,7 +2,7 @@
 
 Where WeathermapNG is going, what already ships, and what remains open.
 
-Current release: **v1.17.0**. Last reviewed v1.17.0 (2026-11-12) against the
+Current release: **v1.17.1**. Last reviewed v1.17.1 (2026-12-07) against the
 LibreNMS plugin architecture, the network weathermap landscape, the LibreNMS API
 surface (LLDP/CDP, health, alerts, RRD), and a codebase audit. Changes after the
 tag are listed under [Unreleased](CHANGELOG.md#unreleased) in the changelog.
@@ -14,11 +14,11 @@ tag are listed under [Unreleased](CHANGELOG.md#unreleased) in the changelog.
 | [Current status](#current-status) | Shipped feature set, plus unreleased work on `main` |
 | [Roadmap principles](#roadmap-principles) | How work is prioritized |
 | [Open work](#open-work) | Future and long-term items; all unshipped |
-| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.17.0 |
+| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.17.1 |
 | [Contributing](#contributing) | Where help is useful |
 | [Feedback](#feedback) | Where to file ideas |
 
-## Current Status: v1.17.0 (Stable) <a id="current-status"></a>
+## Current Status: v1.17.1 (Stable) <a id="current-status"></a>
 
 Stable. The core install, editor, rendering, and map-management workflows are in
 place, with the hardening and operator features below.
@@ -140,6 +140,14 @@ These ideas are parked until the core product feels polished and maintainable.
 Shipped work, newest first. Summaries for v1.13.0 and later condense
 [CHANGELOG.md](CHANGELOG.md); earlier sections keep the detail recorded when the
 work landed.
+
+### v1.17.1
+
+- [x] **Current Docker image startup**: install after LibreNMS writes `.env` and
+  migrates, keeping fail-stop behavior and reading database credentials from
+  `.env` rather than process arguments.
+- [x] **Correct RRD units**: convert port octet counters to bits once, matching
+  LibreNMS port graphs and fixing 8× low rates, utilization and colors.
 
 ### v1.17.0
 

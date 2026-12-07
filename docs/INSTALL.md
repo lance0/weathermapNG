@@ -2,7 +2,7 @@
 
 Canonical guide for installing, upgrading, configuring, diagnosing, and
 recovering WeathermapNG, a LibreNMS v2 Composer-discovered plugin served at
-`/plugin/WeathermapNG`. The current tagged release is v1.17.0; `main` contains
+`/plugin/WeathermapNG`. The current tagged release is v1.17.1; `main` contains
 unreleased changes after it.
 
 ## Choose a path
@@ -29,7 +29,7 @@ unreleased changes after it.
 
 | Requirement | Detail |
 |---|---|
-| PHP | 8.2 or newer with `gd`, `json`, `pdo`, and `mbstring`. Meet your LibreNMS release's PHP minimum as well: LibreNMS 26.10.2 supports PHP 8.4 and 8.5. |
+| PHP | 8.2 or newer with `gd`, `json`, `pdo`, and `mbstring`. Meet your LibreNMS release's PHP minimum as well: LibreNMS 26.11.0 supports PHP 8.4 and 8.5. |
 | Database | An initialized LibreNMS MySQL/MariaDB installation. |
 | LibreNMS | The v2 Composer-discovered plugin model, with `lnms` and `artisan` available from the installation root. |
 | Composer | Runs as the LibreNMS runtime user and manages that user's global repository configuration. |
@@ -49,7 +49,7 @@ Open a shell as the LibreNMS user, with that user's normal home:
 sudo -u librenms -H bash
 export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins"
-git clone --branch v1.17.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.17.1 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 ./quick-install.sh
 php verify-deployment.php --json
@@ -123,7 +123,7 @@ devices and ports in the editor. Canceling creates no data. **Browse Templates**
 From a host checkout of the selected release:
 
 ```bash
-git clone --branch v1.17.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.17.1 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 # Match ownership to PUID/PGID in the Compose file (defaults: 1000:1000).
 sudo chown -R 1000:1000 .
@@ -150,10 +150,13 @@ executable `docker/99-weathermapng.sh` at
 `/etc/cont-init.d/99-weathermapng.sh:ro`. Keep the official image entrypoint and
 `S6_BEHAVIOUR_IF_STAGE2_FAILS=2`.
 
-The late hook runs the common installer after upstream configuration/schema
-initialization; a required failure stops startup before nginx/PHP-FPM serve the
-plugin. Mount source and hook only in the app. Dispatchers must not concurrently
-install into the checkout.
+The hook runs the common installer after upstream configuration/schema
+initialization. Current official images run `/etc/cont-init.d` before the s6
+`config` oneshot writes `.env` and migrates, so there the hook appends the
+installer to `config-main`, the migration step of that oneshot; older images run
+it directly from `cont-init` after initialization. Either way a required failure
+stops startup before nginx/PHP-FPM serve the plugin. Mount source and hook only
+in the app. Dispatchers must not concurrently install into the checkout.
 
 ### Keep across app recreation
 
@@ -239,8 +242,8 @@ export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins/WeathermapNG"
 git diff --quiet
 git diff --cached --quiet
-git fetch origin tag v1.17.0
-git checkout --detach v1.17.0
+git fetch origin tag v1.17.1
+git checkout --detach v1.17.1
 ./deploy.sh
 exit
 ```
@@ -255,7 +258,10 @@ operator-owned data/output, then run `quick-install.sh`. Do not extract unrelate
 or older source over a running deployment.
 
 For Docker, select the desired tag in the host checkout, then recreate only the
-app with the same Compose project, volumes, source/hook mounts, and image:
+app with the same Compose project, volumes, source/hook mounts, and image. If a
+v1.17.0 app fails to start on a current LibreNMS image with `LibreNMS plugins
+table unavailable`, select v1.17.1 before recreating; the database and `/data`
+volumes are preserved.
 
 ```bash
 docker compose -f docker-compose.simple.yml up -d --no-deps --force-recreate librenms
@@ -421,6 +427,13 @@ OS recovery mechanism.
 
 ## Testing and qualification
 
+- The v1.17.1 container path was qualified against LibreNMS 26.11.0 on the
+  official image digest `sha256:5c630444fb305d3f45a7855d33c5eb73a61449aed4b6bc6c2dcd99651f727515`,
+  which initializes the database in the s6 `config` oneshot. A fresh database
+  and `/data` volume reached `/plugin/WeathermapNG/health` with HTTP 200, the
+  plugin registered, and every `wmng_*` table created. The install remains part
+  of the config oneshot, so a failure stops startup before nginx/PHP-FPM; CI's
+  installation lifecycle lane asserts that fail-stop path.
 - The v1.15.0 container path was qualified against LibreNMS 26.10.1 / PHP 8.4.21
   in the disposable official-image stack (image ID and repository digest
   `sha256:661ad568d441edd157ced5c7a58a559b3c2bc34c3824b6e492f8bc13b8c70e9f`).

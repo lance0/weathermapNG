@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-07
+
+### Upgrade notes
+
+No manual migration or configuration change is required. Existing maps, nodes,
+links, templates, saved versions, settings, favorites and the `plugins` row are
+untouched.
+
+- Docker: current LibreNMS images run `/etc/cont-init.d` before the s6 `config`
+  oneshot writes `.env` and migrates the database. v1.17.0 could therefore fail
+  a fresh or recreated app with `LibreNMS plugins table unavailable`. v1.17.1
+  installs after upstream configuration and migrations, and a failed install
+  still stops the container before nginx/PHP-FPM serve the plugin. Select
+  v1.17.1 in the host checkout and recreate the app with the existing volumes.
+- Live traffic values are now bits per second, matching LibreNMS port graphs.
+  Real-port link rates, node totals, utilization percentages and threshold
+  colors were 8× low in v1.17.0; they are now correct without editing maps or
+  changing configured bandwidth. The unit in labels and the API was already
+  bits per second.
+- The Docker installer reads database credentials from LibreNMS's initialized
+  `.env` instead of passing `DB_PASSWORD` through a `su` command line.
+
+### Fixed
+
+- Install the plugin after LibreNMS initialization on current Docker images, so
+  fresh and recreated stacks register the plugin and create the schema.
+- Convert LibreNMS port RRD octet counters to bits once in `RrdDataService`
+  (GitHub #87), matching the `×8` conversion used by LibreNMS port graphs.
+- Stop putting the database password in installer process arguments; read the
+  resolved credentials from `.env` after the root-to-`librenms` privilege drop.
+- Ignore PHPUnit major updates in Dependabot; PHPUnit 12 requires PHP 8.3 and
+  PHPUnit 13 requires PHP 8.4.1, while the plugin supports PHP 8.2.
+
 ## [1.17.0] - 2026-11-12
 
 ### Upgrade notes
