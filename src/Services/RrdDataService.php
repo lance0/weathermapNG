@@ -179,9 +179,13 @@ class RrdDataService
         try {
             $values = $this->rrdTool->getLastValues($rrdPath);
 
+            // LibreNMS port RRDs store INOCTETS/OUTOCTETS (octets per second,
+            // DERIVE). Every LibreNMS port graph converts with `,8,*` before
+            // labelling bps; weathermap must do the same or every link/node
+            // rate (and utilization percentage) is 8x low.
             return [
-                'in' => (int) ($values['traffic_in'] ?? 0),
-                'out' => (int) ($values['traffic_out'] ?? 0),
+                'in' => (int) round(((float) ($values['traffic_in'] ?? 0)) * 8),
+                'out' => (int) round(((float) ($values['traffic_out'] ?? 0)) * 8),
             ];
         } catch (\Exception $e) {
             Log::error("Failed to fetch traffic from RRD {$rrdPath}: " . $e->getMessage());

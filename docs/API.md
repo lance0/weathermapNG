@@ -124,7 +124,9 @@ keeps idle proxies open.
 }
 ```
 
-`links` and `nodes` are keyed by node/link ID. `pct` is `null` when the link has
+`links` and `nodes` are keyed by node/link ID. Traffic values are bits per
+second, converted from LibreNMS port RRD octet counters (the same `,8,*`
+conversion LibreNMS port graphs use). `pct` is `null` when the link has
 no bandwidth or no port data; `metrics` values are `null` when the node has no
 device or metrics are disabled in config. `traffic.source` is `ports`, `device`,
 `demo`, or `none` (no traffic read). `alerts.nodes`

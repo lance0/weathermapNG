@@ -113,8 +113,12 @@ users expect to change.
 
 ## RRD and live data
 
-LibreNMS RRD data is the traffic source of truth. Avoid reintroducing API or
-SNMP fallback paths unless they are designed, tested, and documented.
+LibreNMS RRD data is the traffic source of truth. Port RRDs store octets per
+second (`INOCTETS`/`OUTOCTETS`); `RrdDataService` converts once to bits per
+second, matching the `,8,*` conversion in LibreNMS port graphs, so link rates,
+node totals, utilization percentages, and threshold colors share one unit.
+Avoid reintroducing API or SNMP fallback paths unless they are designed,
+tested, and documented.
 
 Operational checks:
 
