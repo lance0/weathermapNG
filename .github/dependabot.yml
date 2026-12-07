@@ -16,6 +16,11 @@ updates:
       prefix: "deps"
       prefix-development: "deps-dev"
       include: "scope"
+    ignore:
+      # PHPUnit 12 requires PHP 8.3 and PHPUnit 13 requires PHP 8.4.1; the
+      # plugin supports PHP 8.2 and runs its suite on 8.2/8.3/8.4.
+      - dependency-name: "phpunit/phpunit"
+        update-types: ["version-update:semver-major"]
 
   # Enable version updates for GitHub Actions
   - package-ecosystem: "github-actions"
