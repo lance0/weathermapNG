@@ -209,6 +209,9 @@
     }
 
     /* Responsive: wrap nav and controls on small screens */
+    @media (max-width: 850px) {
+        .embed-controls #map-export span { display: none; }
+    }
     @media (max-width: 640px) {
         .embed-nav-bar { flex-wrap: wrap; padding: 6px 10px; font-size: 12px; }
         .embed-nav-left { gap: 8px; flex-wrap: wrap; }

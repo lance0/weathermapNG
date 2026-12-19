@@ -492,7 +492,7 @@ function embedUrl(path) {
             group.appendChild(createZoomButton('zoom-in', 'Zoom In (+)', '+'));
             group.appendChild(createZoomButton('zoom-out', 'Zoom Out (-)', '-'));
             group.appendChild(createZoomButton('zoom-reset', 'Reset zoom', 'Reset'));
-            controls.appendChild(group);
+            controls.insertBefore(group, document.getElementById('map-export'));
             const c = canvas;
             document.getElementById('zoom-in').addEventListener('click', () => zoomAt(c.width/2, c.height/2, 1.2));
             document.getElementById('zoom-out').addEventListener('click', () => zoomAt(c.width/2, c.height/2, 1/1.2));

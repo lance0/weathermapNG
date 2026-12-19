@@ -68,7 +68,9 @@
             </label>
             <button type="button" id="export-png" class="btn btn-light btn-sm" aria-label="Export map as PNG" title="Export PNG">Export PNG</button>
             <button type="button" id="export-svg" class="btn btn-light btn-sm" aria-label="Export map as SVG" title="Export SVG">Export SVG</button>
-            <button type="button" id="map-export" class="btn btn-light btn-sm" aria-haspopup="dialog">Export options…</button>
+            <button type="button" id="map-export" class="btn btn-light btn-sm" aria-haspopup="dialog" aria-label="Export options" title="Export options">
+                <i class="fas fa-download" aria-hidden="true"></i><span> Export options…</span>
+            </button>
         </div>
         <div id="legend" class="embed-legend">
             <div class="embed-legend-title">Legend</div>

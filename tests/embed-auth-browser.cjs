@@ -27,6 +27,7 @@ async function checkExports(page, id, editor) {
     if (editor) {
         await page.evaluate(() => {
             S.nodes[0].label = 'Unsaved <A> & B';
+            S.nodes[0].status = 'down';
             S.viewScale = 2;
             S.viewOffsetX = -80;
             S.viewOffsetY = -40;
@@ -49,6 +50,7 @@ async function checkExports(page, id, editor) {
     const svg = readFileSync(await download('svg'), 'utf8');
     assert.match(svg, /<g id="links">\s*<path/);
     if (editor) {
+        assert.match(svg, /<circle[^>]+fill="#dc3545"/);
         assert.match(svg, /Unsaved &lt;A&gt; &amp; B/);
         assert.match(svg, /viewBox="40 20 586.5 320.5"/);
     }

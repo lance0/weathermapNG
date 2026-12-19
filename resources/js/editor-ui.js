@@ -899,9 +899,16 @@ window.WMNG.MapExport?.bind(() => {
     if (S.mapDataLoadFailed || (S.mapId && !S.mapDataLoaded)) {
         throw new Error('Wait for the map to load before exporting.');
     }
+    // Resolve the editor's status colors and shapes only on the visual snapshot.
+    const map = editorExportData();
+    map.nodes.forEach((node, i) => {
+        const style = getNodeStyle(S.nodes[i]);
+        Object.assign(node.meta, { shape: style.shape, size: style.radius, color: style.color });
+    });
+    map.options.default_link_style.color ||= '#6c757d';
     return {
         id: S.mapId ?? 'draft',
-        svg: window.WMNG.SvgExport.build(editorExportData(), null, S.editorConfig),
+        svg: window.WMNG.SvgExport.build(map, null, S.editorConfig),
         viewport: { width: S.mapWidth, height: S.mapHeight,
             scale: S.viewScale, x: S.viewOffsetX, y: S.viewOffsetY },
     };
