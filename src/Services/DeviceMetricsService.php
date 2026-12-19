@@ -103,7 +103,7 @@ class DeviceMetricsService
                 ->groupBy('device_id')
                 ->get();
             foreach ($rows as $row) {
-                $cpuMap[(int) $row->device_id] = round((float) $row->cpu, 2);
+                $cpuMap[(int) $row->device_id] = $row->cpu === null ? null : round((float) $row->cpu, 2);
             }
         } catch (\Exception $e) {
             Log::debug('Failed to batch fetch CPU for devices: ' . $e->getMessage());
@@ -117,7 +117,7 @@ class DeviceMetricsService
                 ->groupBy('device_id')
                 ->get();
             foreach ($rows as $row) {
-                $memMap[(int) $row->device_id] = round((float) $row->mem, 2);
+                $memMap[(int) $row->device_id] = $row->mem === null ? null : round((float) $row->mem, 2);
             }
         } catch (\Exception $e) {
             Log::debug('Failed to batch fetch memory for devices: ' . $e->getMessage());

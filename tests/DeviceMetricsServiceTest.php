@@ -35,6 +35,19 @@ class DeviceMetricsServiceTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_unknown_usage_is_distinct_from_zero_in_scalar_and_batch_results(): void
+    {
+        DB::statement('INSERT INTO processors VALUES (2, NULL), (3, 0)');
+        DB::statement('INSERT INTO mempools VALUES (2, NULL), (3, 0)');
+        $service = new DeviceMetricsService();
+        $batch = $service->getMetricsForDevices([2, 3]);
+        foreach ([2 => null, 3 => 0.0] as $id => $expected) {
+            $this->assertSame($expected, $batch[$id]['cpu']);
+            $this->assertSame($expected, $batch[$id]['mem']);
+            $this->assertSame($batch[$id], $service->getDeviceMetrics($id));
+        }
+    }
+
     public function test_missing_stats_preserves_cpu_and_memory(): void
     {
         $metrics = new DeviceMetricsService();

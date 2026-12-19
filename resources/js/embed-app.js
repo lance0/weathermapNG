@@ -1521,6 +1521,8 @@ function embedUrl(path) {
         hasActiveTraffic = Array.isArray(mapData.links) &&
             mapData.links.some(l => (l.live?.in_bps > 0 || l.live?.out_bps > 0));
         renderMap();
+        // Hit-test the new geometry even when the pointer hasn't moved.
+        if (hoverPoint) updateHover(hoverPoint);
         // Restart the animation loop if traffic appeared or a down-node
         // pulse is needed while it was paused.
         const hasDownNode = Array.isArray(mapData.nodes) &&
@@ -1816,7 +1818,13 @@ function embedUrl(path) {
         img.src = imgSrc;
     }
 
-    document.getElementById('map-canvas').addEventListener('mousemove', (e) => {
+    let hoverPoint = null;
+    document.getElementById('map-canvas').addEventListener('mousemove', ({ clientX, clientY, pageX, pageY }) => {
+        hoverPoint = { clientX, clientY, pageX, pageY };
+        updateHover(hoverPoint);
+    });
+
+    function updateHover(e) {
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
@@ -1904,9 +1912,13 @@ function embedUrl(path) {
         } else {
             hideGraphPopup();
         }
+    }
+
+    document.getElementById('map-canvas').addEventListener('mouseleave', () => {
+        hoverPoint = null;
+        document.getElementById('tooltip').style.display = 'none';
+        hideGraphPopup();
     });
-    // Hide graph popup when leaving the canvas
-    document.getElementById('map-canvas').addEventListener('mouseleave', hideGraphPopup);
     // Click: node → device page; else link → port graphs
     document.getElementById('map-canvas').addEventListener('click', (e) => {
         const rect = canvas.getBoundingClientRect();

@@ -209,14 +209,20 @@ async function checkExports(page, id, editor) {
         php(`Illuminate\\Support\\Facades\\DB::table('device_stats')->where('device_id', ${fixture.devices[0]})
             ->update(['ping_loss_last' => 2.5]);`);
         await page.waitForFunction(() => mapData.nodes.some(n => n.metrics?.packet_loss_pct === 2.5));
-        assert.match(await hover(100), /Loss 2.5%/);
+        // Keep the pointer still through polling and SSE so a mousemove cannot mask stale text.
+        const tooltip = page.locator('#tooltip');
+        assert.match(await tooltip.innerText(), /Legacy A: RTT 12.25 ms · Loss 2.5%/);
         await page.goto(pingUrl.replace('sse=0', 'sse=1') + '&max=5');
         await page.waitForFunction(() => currentTransport === 'sse');
+        assert.match(await hover(100), /RTT 12.25 ms · Loss 2.5%/);
         php(`Illuminate\\Support\\Facades\\DB::table('device_stats')->where('device_id', ${fixture.devices[0]})
             ->update(['ping_last_timestamp' => now()->subHour()]);`);
         await page.waitForFunction(() => mapData.nodes.every(n => n.metrics?.latency_ms === null));
-        assert.doesNotMatch(await hover(100), /Poller to device|Loss|RTT/);
+        assert.match(await tooltip.innerText(), /Legacy A/);
+        assert.doesNotMatch(await tooltip.innerText(), /Poller to device|Loss|RTT/);
         assert.match(await hover(150), /Legacy B: Loss 100%/);
+        await page.locator('#map-canvas').dispatchEvent('mouseleave');
+        await tooltip.waitFor({ state: 'hidden' });
         await page.goto(pingUrl + '&metrics=0');
         assert.doesNotMatch(await hover(150), /Poller to device|Loss|RTT/);
         console.log('PASS: initial ICMP stats, endpoint tooltips, total loss, polling, SSE expiry and metrics toggle');
