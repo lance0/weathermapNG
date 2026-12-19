@@ -89,8 +89,9 @@ Everything in this section is unshipped. Items move to
   implemented.
 - [ ] **Historical playback** — timeline scrubber, play/pause controls, and
   speed adjustment, using the existing `RRDTool` time-range reads.
-- [ ] **Export formats beyond PNG and SVG** — 2x/4x PNG scaling, PDF, and
-  Visio/draw.io output if demand justifies the work.
+- [x] **Map exports** — editor and embed support 2x/4x PNG, SVG and tiled
+  print-to-PDF for the full map or current viewport.
+- [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
 - [ ] **Scheduled reports** — daily/weekly snapshots, email delivery, and
   PDF/PNG generation for NOC walls, extending `bin/map-poller.php`.
 - [ ] **Metrics beyond CPU/memory** — latency (LibreNMS services API,
@@ -499,7 +500,7 @@ Want to help? Check out:
    alongside favorites.
 2. **Historical playback and reports**: RRD time-range playback and scheduled
    NOC-wall snapshots.
-3. **Export formats**: PDF, Visio/draw.io, and 2x/4x PNG.
+3. **Export formats**: Visio/draw.io if requested.
 4. **Metrics beyond CPU/memory**: latency, packet loss, and custom OIDs.
 5. **Multi-user editing**: presence, conflict resolution, and edit locking.
 6. **Rendering above 300 nodes**: the WebGL engine work.

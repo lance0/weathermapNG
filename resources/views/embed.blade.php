@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WeathermapNG - {{ $mapId }}</title>
     <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/embed.css') }}">
+    <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/map-export.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
@@ -67,6 +68,7 @@
             </label>
             <button type="button" id="export-png" class="btn btn-light btn-sm" aria-label="Export map as PNG" title="Export PNG">Export PNG</button>
             <button type="button" id="export-svg" class="btn btn-light btn-sm" aria-label="Export map as SVG" title="Export SVG">Export SVG</button>
+            <button type="button" id="map-export" class="btn btn-light btn-sm" aria-haspopup="dialog">Export options…</button>
         </div>
         <div id="legend" class="embed-legend">
             <div class="embed-legend-title">Legend</div>
@@ -112,6 +114,7 @@
         };
     </script>
     <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/svg-export.js') }}"></script>
+    <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/map-export.js') }}"></script>
     <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/embed-app.js') }}"></script>
 </body>
 </html>
