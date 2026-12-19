@@ -73,7 +73,7 @@ budget.
 ### Zoom-based label hiding
 
 Below 0.6 zoom the embed hides secondary node text (the traffic total and the
-CPU/MEM line) while keeping node labels. Link labels are not affected. This
+CPU/MEM and ping lines) while keeping node labels. Link labels are not affected. This
 keeps dense maps readable without removing identity.
 
 ### Batched server queries
