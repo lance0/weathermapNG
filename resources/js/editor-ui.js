@@ -857,7 +857,7 @@ function autoDiscoverMap() {
         });
 }
 
-function exportJson() {
+function editorExportData() {
     const mapName = document.getElementById('map-name').value.trim() || 'untitled';
     const mapTitle = document.getElementById('map-title').value.trim() || 'Network Map';
     const mapWidth = parseInt(document.getElementById('map-width').value, 10) || 800;
@@ -865,7 +865,7 @@ function exportJson() {
 
     const defaultNodeStyle = getDefaultNodeStyle();
     const defaultLinkStyle = getDefaultLinkStyle();
-    const exportData = {
+    return {
         name: mapName,
         title: mapTitle,
         width: mapWidth,
@@ -893,12 +893,34 @@ function exportJson() {
             style: l.style || {}
         }))
     };
+}
 
+window.WMNG.MapExport?.bind(() => {
+    if (S.mapDataLoadFailed || (S.mapId && !S.mapDataLoaded)) {
+        throw new Error('Wait for the map to load before exporting.');
+    }
+    // Resolve the editor's status colors and shapes only on the visual snapshot.
+    const map = editorExportData();
+    map.nodes.forEach((node, i) => {
+        const style = getNodeStyle(S.nodes[i]);
+        Object.assign(node.meta, { shape: style.shape, size: style.radius, color: style.color });
+    });
+    map.options.default_link_style.color ||= '#6c757d';
+    return {
+        id: S.mapId ?? 'draft',
+        svg: window.WMNG.SvgExport.build(map, null, S.editorConfig),
+        viewport: { width: S.mapWidth, height: S.mapHeight,
+            scale: S.viewScale, x: S.viewOffsetX, y: S.viewOffsetY },
+    };
+});
+
+function exportJson() {
+    const exportData = editorExportData();
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = mapName + '.json';
+    a.download = exportData.name + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

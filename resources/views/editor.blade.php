@@ -4,6 +4,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/weathermapng.css') }}">
+<link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/map-export.css') }}">
 <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/loading.css') }}">
 <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/toast.css') }}">
 <link rel="stylesheet" href="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('css/a11y.css') }}">
@@ -511,6 +512,9 @@
                 <button type="button" class="btn btn-outline-secondary btn-sm btn-block mb-1" onclick="exportJson()" aria-label="Export map as JSON">
                     <i class="fas fa-download"></i> Export JSON
                 </button>
+                <button type="button" id="map-export" class="btn btn-outline-secondary btn-sm btn-block mb-1" aria-haspopup="dialog">
+                    <i class="fas fa-image" aria-hidden="true"></i> Export PNG, SVG or PDF…
+                </button>
                 <button type="button" class="btn btn-outline-danger btn-sm btn-block" onclick="clearCanvas()" aria-label="Clear canvas">
                     <i class="fas fa-trash"></i> Clear Canvas
                 </button>
@@ -679,6 +683,8 @@
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/editor-canvas.js') }}"></script>
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/editor-nodes.js') }}"></script>
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/editor-links.js') }}"></script>
+        <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/svg-export.js') }}"></script>
+        <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/map-export.js') }}"></script>
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/editor-ui.js') }}"></script>
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/version-comparison.js') }}"></script>
         <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/editor-versions.js') }}"></script>

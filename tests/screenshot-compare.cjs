@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const base = (args.find(arg => !arg.startsWith('--')) || 'http://localhost:8000').replace(/\/+$/, '');
 const update = args.includes('--update') || process.env.UPDATE_SCREENSHOTS === '1';
 const baselineDir = join(__dirname, 'screenshots');
-const diffDir = join(resolve(__dirname, '..'), 'output', 'screenshot-diff');
+const diffDir = process.env.WMNG_SCREENSHOT_DIFF_DIR || join(resolve(__dirname, '..'), 'output', 'screenshot-diff');
 const VIEWPORTS = [[480, 800], [768, 1024], [1920, 1080]];
 // Fraction of bytes that may differ per channel before a pixel counts.
 const CHANNEL_TOLERANCE = 4;

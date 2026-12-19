@@ -73,7 +73,7 @@ Docker, packaged installs, upgrades, and recovery are covered in the
   templates, legacy PHP Weathermap `.conf` import, and JSON import/export.
 - **Versioning**: snapshot, history, restore, compare, and delete for each map.
 - **Embedding**: iframe viewer with query parameters, kiosk/NOC wall mode with
-  map cycling, SSE or polling updates, and PNG or static SVG export.
+  map cycling, SSE or polling updates, and [PNG, SVG and print-to-PDF exports](docs/EMBED.md#exports).
 - **Operations**: public health, readiness, and liveness probes, an admin
   diagnostics page, and render debug overlays.
 

@@ -10,6 +10,77 @@ const php = code => execFileSync('docker', ['exec', '-u', 'librenms', 'librenms-
     ${code}
 `], { encoding: 'utf8' });
 
+// Exercise the same two-node map through both real Blade entry points.
+async function checkExports(page, id, editor) {
+    const { readFileSync } = require('node:fs');
+    const { decodePng } = require('./screenshot-compare.cjs');
+    const dialog = page.locator('.wmng-export');
+    const open = () => page.locator('#map-export').click();
+    const choose = (field, value) => dialog.locator(`select[name="${field}"]`).selectOption(value);
+    const submit = () => dialog.locator('[type=submit]').click();
+    async function download(extension) {
+        const [file] = await Promise.all([page.waitForEvent('download'), submit()]);
+        assert.equal(file.suggestedFilename(), `weathermap-${id}.${extension}`);
+        return file.path();
+    }
+
+    if (editor) {
+        await page.evaluate(() => {
+            S.nodes[0].label = 'Unsaved <A> & B';
+            S.nodes[0].status = 'down';
+            S.viewScale = 2;
+            S.viewOffsetX = -80;
+            S.viewOffsetY = -40;
+            renderEditor();
+        });
+    }
+    if (editor) {
+        await page.fill('#map-width', '5000');
+        await page.fill('#map-height', '4000');
+        await open();
+        await choose('resolution', '4');
+        assert.equal(await dialog.locator('[type=submit]').isDisabled(), true);
+        await page.keyboard.press('Escape');
+        await page.fill('#map-width', '1173');
+        await page.fill('#map-height', '641');
+    }
+    await open();
+    await choose('format', 'svg');
+    await choose('area', 'view');
+    const svg = readFileSync(await download('svg'), 'utf8');
+    assert.match(svg, /<g id="links">\s*<path/);
+    if (editor) {
+        assert.match(svg, /<circle[^>]+fill="#dc3545"/);
+        assert.match(svg, /Unsaved &lt;A&gt; &amp; B/);
+        assert.match(svg, /viewBox="40 20 586.5 320.5"/);
+    }
+
+    await open();
+    await choose('area', 'full');
+    await choose('format', 'png');
+    const factor = editor ? 2 : 4;
+    await choose('resolution', String(factor));
+    const image = decodePng(await download('png'));
+    assert.deepEqual([image.width, image.height], [1173 * factor, 641 * factor]);
+    const center = (150 * factor * image.width + 100 * factor) * 4;
+    assert.equal(image.pixels[center + 3], 255, 'opaque first node');
+    assert.ok(image.pixels.slice(center, center + 3).some(channel => channel < 200), 'first node is visible');
+
+    await open();
+    await choose('format', 'pdf');
+    await choose('pages', editor ? '2' : '1');
+    const [preview] = await Promise.all([page.waitForEvent('popup'), submit()]);
+    const boxes = await preview.locator('svg').evaluateAll(items => items.map(el => el.getAttribute('viewBox')));
+    assert.deepEqual(boxes, editor ? [
+        '0 0 586.5 320.5', '586.5 0 586.5 320.5',
+        '0 320.5 586.5 320.5', '586.5 320.5 586.5 320.5',
+    ] : ['0 0 1173 641']);
+    const pdf = await preview.pdf({ preferCSSPageSize: true });
+    assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, boxes.length);
+    await preview.close();
+    console.log(`PASS: ${editor ? 'editor' : 'embed'} viewport SVG, ${factor}× PNG and ${boxes.length}-page PDF`);
+}
+
 (async () => {
     const fixture = JSON.parse(php(`
         $tag = bin2hex(random_bytes(6));
@@ -103,6 +174,12 @@ const php = code => execFileSync('docker', ['exec', '-u', 'librenms', 'librenms-
             assert.equal(await page.locator('#map-height').inputValue(), String(height));
         }
         console.log('PASS: legacy dimensions and modern options survive editor save/reload and version capture');
+
+        await page.goto(`${base}/plugin/WeathermapNG/editor/${fixture.legacy}`);
+        await page.waitForFunction(() => window.WMNG?.EditorState?.mapDataLoaded);
+        await checkExports(page, fixture.legacy, true);
+        await page.goto(`${base}/plugin/WeathermapNG/embed/${fixture.legacy}?sse=0`);
+        await checkExports(page, fixture.legacy, false);
 
         const live = page.waitForResponse(r => r.url().includes(`/api/maps/${fixture.map}/live`));
         await page.goto(`${base}/plugin/WeathermapNG/embed/${fixture.map}?sse=0&interval=1`);

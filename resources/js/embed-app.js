@@ -183,6 +183,12 @@ function embedUrl(path) {
             if (ex) ex.addEventListener('click', exportPNG);
             const exSvg = document.getElementById('export-svg');
             if (exSvg) exSvg.addEventListener('click', exportSVG);
+            window.WMNG.MapExport?.bind(() => ({
+                id: mapId,
+                svg: buildMapSvg(),
+                viewport: { width: canvas.width, height: canvas.height,
+                    scale: viewScale, x: viewOffsetX, y: viewOffsetY },
+            }));
             if (navEnabled) initNavControls();
         } else {
             showError(mapData.error || 'Failed to load map');
@@ -486,7 +492,7 @@ function embedUrl(path) {
             group.appendChild(createZoomButton('zoom-in', 'Zoom In (+)', '+'));
             group.appendChild(createZoomButton('zoom-out', 'Zoom Out (-)', '-'));
             group.appendChild(createZoomButton('zoom-reset', 'Reset zoom', 'Reset'));
-            controls.appendChild(group);
+            controls.insertBefore(group, document.getElementById('map-export'));
             const c = canvas;
             document.getElementById('zoom-in').addEventListener('click', () => zoomAt(c.width/2, c.height/2, 1.2));
             document.getElementById('zoom-out').addEventListener('click', () => zoomAt(c.width/2, c.height/2, 1/1.2));
@@ -1550,26 +1556,26 @@ function embedUrl(path) {
         } catch (e) { console.error('Export failed', e); }
     }
 
+    function buildMapSvg() {
+        // mapData carries the live values applied by applyLiveUpdate();
+        // the server-rendered EmbedData.liveData seeds the first export
+        // before any live update has landed.
+        return svgExport.build(mapData, mapDataIn.liveData || null, {
+            colors: WMNG_CONFIG.colors,
+            thresholds: WMNG_CONFIG.thresholds,
+            link_style: WMNG_CONFIG.link_style,
+            scale: scale,
+            // Match the on-screen labels: the current metric and the same
+            // show_percentages/show_bandwidth switches the canvas uses.
+            metric: currentMetric,
+            show_percentages: WMNG_CONFIG.show_percentages,
+            show_bandwidth: WMNG_CONFIG.show_bandwidth
+        });
+    }
+
     function exportSVG() {
         try {
-            if (!svgExport || typeof svgExport.build !== 'function') {
-                console.error('SVG export is unavailable');
-                return;
-            }
-            // mapData carries the live values applied by applyLiveUpdate();
-            // the server-rendered EmbedData.liveData seeds the first export
-            // before any live update has landed.
-            const svg = svgExport.build(mapData, mapDataIn.liveData || null, {
-                colors: WMNG_CONFIG.colors,
-                thresholds: WMNG_CONFIG.thresholds,
-                link_style: WMNG_CONFIG.link_style,
-                scale: scale,
-                // Match the on-screen labels: the current metric and the same
-                // show_percentages/show_bandwidth switches the canvas uses.
-                metric: currentMetric,
-                show_percentages: WMNG_CONFIG.show_percentages,
-                show_bandwidth: WMNG_CONFIG.show_bandwidth
-            });
+            const svg = buildMapSvg();
             const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

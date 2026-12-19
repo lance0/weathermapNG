@@ -70,7 +70,25 @@ Colors and legend bands come from `weathermapng.colors` and
 
 ## Exports
 
-Both buttons download from the browser; nothing is rendered server-side.
+Open **Export options** in the embed toolbar or **Actions → Export PNG, SVG
+or PDF** in the editor. The dialog captures the map when it opens, including
+unsaved editor changes. Choose the full map or the current zoomed and panned
+viewport. All rendering stays in the browser.
+
+- **PNG** renders the vector snapshot at 1×, 2× or 4×. Check the pixel dimensions
+  before downloading. Above 32 million pixels or 16,384 pixels on either side,
+  choose a smaller size or SVG. Browser limits can be lower.
+- **SVG** keeps shapes and labels editable. A viewport crop changes the visible
+  bounds only. The file still contains off-screen nodes and labels.
+- **Print / Save as PDF** opens a preview in a new tab. Choose one A4 page or
+  a 2×2 or 3×3 grid of pages in reading order. Allow pop-ups, then click
+  **Print / Save as PDF** in the preview and select a printer or PDF destination.
+
+These static exports omit background images, animation, CPU/memory lines and
+interactive controls. To capture the live overlay and background, use the
+embed toolbar's quick **Export PNG** button.
+
+### Quick downloads in the embed toolbar
 
 | Export | Content | Filename |
 |--------|---------|----------|

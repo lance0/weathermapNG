@@ -70,6 +70,8 @@ jobs:
           done
 
       - name: Compare index, editor and embed screenshots
+        env:
+          WMNG_SCREENSHOT_DIFF_DIR: ${{ runner.temp }}/screenshot-diff
         run: NODE_PATH="$RUNNER_TEMP/wmng-browser/node_modules" node tests/screenshot-compare.cjs http://localhost:8000
 
       - name: Upload screenshot diffs
@@ -77,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screenshot-diff
-          path: output/screenshot-diff
+          path: ${{ runner.temp }}/screenshot-diff
           if-no-files-found: ignore
 
       - name: Check bounded version comparison rendering

@@ -1,0 +1,33 @@
+.wmng-export {
+    width: min(390px, 90vw);
+    box-sizing: border-box;
+    padding: 22px;
+    border: 1px solid #c8d1dc;
+    border-radius: 10px;
+    color: #1c3045;
+    background: white;
+    font: 14px/1.45 system-ui, sans-serif;
+    box-shadow: 0 16px 60px #08192b40;
+}
+.wmng-export::backdrop { background: #08192b88; }
+.wmng-export h2 { margin: 0 0 18px; font: 600 20px system-ui, sans-serif; }
+.wmng-export label:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 62%;
+    align-items: center;
+    margin: 10px 0;
+}
+.wmng-export select, .wmng-export button {
+    padding: 7px 10px;
+    border: 1px solid #b6c3d1;
+    border-radius: 5px;
+    background: white;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.wmng-export p { font-size: 13px; color: #536477; margin: 16px 0 8px; }
+.wmng-export output { color: #244565; font-weight: 600; }
+.wmng-export footer { display: flex; justify-content: end; gap: 10px; margin-top: 20px; }
+.wmng-export button[type="submit"] { background: #1359a4; border-color: #1359a4; color: white; }
+.wmng-export button:disabled { opacity: .55; cursor: default; }
