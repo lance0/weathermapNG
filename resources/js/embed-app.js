@@ -560,6 +560,33 @@ function embedUrl(path) {
         return 'default';
     }
 
+    // These are independent ICMP readings from each device's LibreNMS poller.
+    function pingLabel(metrics) {
+        if (!nodeMetricsEnabled || !metrics) return '';
+        const { latency_ms: rtt, packet_loss_pct: loss } = metrics;
+        const parts = [];
+        const format = value => value > 0 && value < 0.01 ? '<0.01' : String(Number(value.toFixed(2)));
+        if (Number.isFinite(rtt) && rtt >= 0 && loss !== 100) parts.push('RTT ' + format(rtt) + ' ms');
+        if (Number.isFinite(loss) && loss >= 0 && loss <= 100) {
+            const percent = loss > 99.99 && loss < 100 ? '>99.99' : format(loss);
+            parts.push('Loss ' + percent + '%');
+        }
+        return parts.join(' · ');
+    }
+
+    function endpointPings(link) {
+        const endpoints = [
+            nodeById.get(link.source ?? link.src ?? link.source_id),
+            nodeById.get(link.target ?? link.dst ?? link.destination_id),
+        ];
+        const lines = [];
+        for (const node of endpoints) {
+            const label = pingLabel(node?.metrics);
+            if (label) lines.push(escapeHtml(node.label || node.id) + ': ' + escapeHtml(label));
+        }
+        return lines.length ? '<br><b>Poller to device</b><br>' + lines.join('<br>') : '';
+    }
+
     function drawNode(node) {
         const x = (node.position?.x ?? node.x) || 0;
         const y = (node.position?.y ?? node.y) || 0;
@@ -708,8 +735,8 @@ function embedUrl(path) {
                 }
             }
 
-            // Node CPU/mem utilization line (when present and enabled).
-            if (nodeMetricsEnabled && node.metrics && (node.metrics.cpu != null || node.metrics.mem != null)) {
+            const hasUsage = nodeMetricsEnabled && (node.metrics?.cpu != null || node.metrics?.mem != null);
+            if (hasUsage) {
                 ctx.font = '9px Arial';
                 ctx.fillStyle = '#888';
                 let metricText = '';
@@ -718,6 +745,13 @@ function embedUrl(path) {
                     metricText += (metricText ? '  ' : '') + 'MEM ' + Math.max(0, Math.min(100, Math.round(node.metrics.mem))) + '%';
                 }
                 if (metricText) ctx.fillText(metricText, x, y + visualRadius + 26);
+            }
+            const ping = pingLabel(node.metrics);
+            if (ping) {
+                const loss = node.metrics.packet_loss_pct;
+                ctx.font = '10px Arial';
+                ctx.fillStyle = loss === 100 ? '#b42318' : loss > 0 ? '#995500' : '#495867';
+                ctx.fillText(ping, x, y + visualRadius + (hasUsage ? 38 : 26));
             }
         }
 
@@ -1487,6 +1521,8 @@ function embedUrl(path) {
         hasActiveTraffic = Array.isArray(mapData.links) &&
             mapData.links.some(l => (l.live?.in_bps > 0 || l.live?.out_bps > 0));
         renderMap();
+        // Hit-test the new geometry even when the pointer hasn't moved.
+        if (hoverPoint) updateHover(hoverPoint);
         // Restart the animation loop if traffic appeared or a down-node
         // pulse is needed while it was paused.
         const hasDownNode = Array.isArray(mapData.nodes) &&
@@ -1782,7 +1818,13 @@ function embedUrl(path) {
         img.src = imgSrc;
     }
 
-    document.getElementById('map-canvas').addEventListener('mousemove', (e) => {
+    let hoverPoint = null;
+    document.getElementById('map-canvas').addEventListener('mousemove', ({ clientX, clientY, pageX, pageY }) => {
+        hoverPoint = { clientX, clientY, pageX, pageY };
+        updateHover(hoverPoint);
+    });
+
+    function updateHover(e) {
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
@@ -1826,11 +1868,13 @@ function embedUrl(path) {
             const sum = t.sum_bps ?? n.current_value ?? 0;
             const srcMap = { ports: 'ports', links: 'links', device: 'device', device_guess: 'device*', none: 'unknown' };
             const src = t.source ? (srcMap[t.source] || 'unknown') : 'unknown';
+            const ping = pingLabel(n.metrics);
             tooltip.innerHTML = `${escapeHtml(n.label || n.id)}<br>` +
               `In: ${humanBits(t.in_bps ?? 0)}<br>` +
               `Out: ${humanBits(t.out_bps ?? 0)}<br>` +
               `Total (In + Out): ${humanBits(sum ?? 0)}<br>` +
               `<span style="opacity:0.75;">Source: ${src}</span>` +
+              (ping ? `<br>Poller to device: ${escapeHtml(ping)}` : '') +
               (n.alerts && n.alerts.count > 0
                 ? `<br><span style="color:#ffc107;">⚠ ${n.alerts.count} alert${n.alerts.count > 1 ? 's' : ''} (${n.alerts.severity || 'warning'})</span>`
                 : '');
@@ -1844,6 +1888,7 @@ function embedUrl(path) {
             tooltip.innerHTML = `<b>Utilization: ${pctVal}</b><br>` +
                 `<span style="color:#40ff40;">▼</span> In: ${humanBits(best.inBps)}<br>` +
                 `<span style="color:#40a0ff;">▲</span> Out: ${humanBits(best.outBps)}` + bwLine +
+                endpointPings(best.link) +
                 (best.link && best.link.alerts && best.link.alerts.count > 0
                   ? `<br><span style="color:#ffc107;">⚠ ${best.link.alerts.count} alert${best.link.alerts.count > 1 ? 's' : ''} (${best.link.alerts.severity || 'warning'})</span>`
                   : '');
@@ -1867,9 +1912,13 @@ function embedUrl(path) {
         } else {
             hideGraphPopup();
         }
+    }
+
+    document.getElementById('map-canvas').addEventListener('mouseleave', () => {
+        hoverPoint = null;
+        document.getElementById('tooltip').style.display = 'none';
+        hideGraphPopup();
     });
-    // Hide graph popup when leaving the canvas
-    document.getElementById('map-canvas').addEventListener('mouseleave', hideGraphPopup);
     // Click: node → device page; else link → port graphs
     document.getElementById('map-canvas').addEventListener('click', (e) => {
         const rect = canvas.getBoundingClientRect();

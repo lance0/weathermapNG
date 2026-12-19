@@ -99,7 +99,18 @@ async function checkExports(page, id, editor) {
         Illuminate\\Support\\Facades\\DB::table('wmng_links')->insert(['map_id' => $legacy->id, 'src_node_id' => $a->id, 'dst_node_id' => $b->id, 'bandwidth_bps' => 123456]);
         LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $map->id, 'label' => 'Browser fixture', 'x' => 100, 'y' => 100, 'meta' => ['sub_map_id' => $child->id]]);
         LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $child->id, 'label' => 'Child fixture', 'x' => 100, 'y' => 100]);
-        echo json_encode(['map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
+        $devices = [];
+        foreach ([['Legacy A', 12.25, 0], ['Legacy B', 27, 100]] as [$label, $rtt, $loss]) {
+            $device = Illuminate\\Support\\Facades\\DB::table('devices')->insertGetId([
+                'hostname' => 'ping-' . $tag . '-' . count($devices) . '.invalid', 'status_reason' => '', 'disabled' => 1,
+            ]);
+            $devices[] = $device;
+            Illuminate\\Support\\Facades\\DB::table('device_stats')->insert([
+                'device_id' => $device, 'ping_last_timestamp' => now(), 'ping_rtt_last' => $rtt, 'ping_loss_last' => $loss,
+            ]);
+            $legacy->nodes()->where('label', $label)->update(['device_id' => $device]);
+        }
+        echo json_encode(['devices' => $devices, 'map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
     `));
     let browser;
     try {
@@ -180,6 +191,41 @@ async function checkExports(page, id, editor) {
         await checkExports(page, fixture.legacy, true);
         await page.goto(`${base}/plugin/WeathermapNG/embed/${fixture.legacy}?sse=0`);
         await checkExports(page, fixture.legacy, false);
+        const pingUrl = `${base}/plugin/WeathermapNG/embed/${fixture.legacy}?sse=0&interval=1&graphs=0`;
+        await page.goto(pingUrl);
+        const hover = async x => {
+            const point = await page.evaluate(x => {
+                const rect = canvas.getBoundingClientRect();
+                return [rect.left + viewOffsetX + x * viewScale, rect.top + viewOffsetY + 150 * viewScale];
+            }, x);
+            await page.mouse.move(...point);
+            return page.locator('#tooltip').innerText();
+        };
+        assert.match(await hover(100), /Poller to device: RTT 12.25 ms · Loss 0%/);
+        const linkTooltip = await hover(150);
+        assert.match(linkTooltip, /Legacy A: RTT 12.25 ms · Loss 0%/);
+        assert.match(linkTooltip, /Legacy B: Loss 100%/);
+        assert.doesNotMatch(linkTooltip, /27 ms/);
+        php(`Illuminate\\Support\\Facades\\DB::table('device_stats')->where('device_id', ${fixture.devices[0]})
+            ->update(['ping_loss_last' => 2.5]);`);
+        await page.waitForFunction(() => mapData.nodes.some(n => n.metrics?.packet_loss_pct === 2.5));
+        // Keep the pointer still through polling and SSE so a mousemove cannot mask stale text.
+        const tooltip = page.locator('#tooltip');
+        assert.match(await tooltip.innerText(), /Legacy A: RTT 12.25 ms · Loss 2.5%/);
+        await page.goto(pingUrl.replace('sse=0', 'sse=1') + '&max=5');
+        await page.waitForFunction(() => currentTransport === 'sse');
+        assert.match(await hover(100), /RTT 12.25 ms · Loss 2.5%/);
+        php(`Illuminate\\Support\\Facades\\DB::table('device_stats')->where('device_id', ${fixture.devices[0]})
+            ->update(['ping_last_timestamp' => now()->subHour()]);`);
+        await page.waitForFunction(() => mapData.nodes.every(n => n.metrics?.latency_ms === null));
+        assert.match(await tooltip.innerText(), /Legacy A/);
+        assert.doesNotMatch(await tooltip.innerText(), /Poller to device|Loss|RTT/);
+        assert.match(await hover(150), /Legacy B: Loss 100%/);
+        await page.locator('#map-canvas').dispatchEvent('mouseleave');
+        await tooltip.waitFor({ state: 'hidden' });
+        await page.goto(pingUrl + '&metrics=0');
+        assert.doesNotMatch(await hover(150), /Poller to device|Loss|RTT/);
+        console.log('PASS: initial ICMP stats, endpoint tooltips, total loss, polling, SSE expiry and metrics toggle');
 
         const live = page.waitForResponse(r => r.url().includes(`/api/maps/${fixture.map}/live`));
         await page.goto(`${base}/plugin/WeathermapNG/embed/${fixture.map}?sse=0&interval=1`);
@@ -234,6 +280,7 @@ async function checkExports(page, id, editor) {
                 $map->nodes()->delete();
                 $map->delete();
             }
+            Illuminate\\Support\\Facades\\DB::table('devices')->whereIn('device_id', [${fixture.devices.join(',')}])->delete();
             App\\Models\\User::findOrFail(${fixture.user})->delete();
         `);
     }

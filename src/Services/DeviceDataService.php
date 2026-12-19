@@ -33,10 +33,10 @@ class DeviceDataService
     }
 
     /**
-     * Fetch metrics for many nodes in two queries total.
+     * Fetch metrics for many nodes in at most three queries.
      *
      * @param array|Collection $nodes
-     * @return array<int, array{cpu: ?float, mem: ?float}>
+     * @return array<int, array{cpu: ?float, mem: ?float, latency_ms: ?float, packet_loss_pct: ?float}>
      */
     public function getNodeMetricsBatch($nodes): array
     {
@@ -56,7 +56,7 @@ class DeviceDataService
             if (!empty($node->device_id) && isset($metricsByDevice[(int) $node->device_id])) {
                 $result[$node->id] = $metricsByDevice[(int) $node->device_id];
             } else {
-                $result[$node->id] = ['cpu' => null, 'mem' => null];
+                $result[$node->id] = DeviceMetricsService::EMPTY_METRICS;
             }
         }
 

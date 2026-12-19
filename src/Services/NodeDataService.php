@@ -63,7 +63,7 @@ class NodeDataService
         foreach ($map->nodes as $node) {
             $nodeData[$node->id] = $this->buildNodeWithMetrics(
                 $node,
-                $metricsMap[$node->id] ?? ['cpu' => null, 'mem' => null],
+                $metricsMap[$node->id] ?? DeviceMetricsService::EMPTY_METRICS,
                 $nodeLinksIndex[$node->id] ?? []
             );
         }

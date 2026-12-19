@@ -108,7 +108,7 @@ keeps idle proxies open.
   "nodes": {
     "1": {
       "status": "up",
-      "metrics": { "cpu": 12.5, "mem": 41.2 },
+      "metrics": { "cpu": 12.5, "mem": 41.2, "latency_ms": 8.32, "packet_loss_pct": 0 },
       "traffic": {
         "in_bps": 52428800,
         "out_bps": 104857600,
@@ -136,6 +136,15 @@ holds an entry for every node backed by a device, with `count` and `severity`
 `count`, `severity`, and the link's `in_bps`, `out_bps`, and `pct`. For
 backward compatibility these entries also carry `alert_count` and
 `alert_severity` with the same values; new code should use `count`/`severity`.
+
+Node metrics include the latest poller-to-device ICMP round-trip time
+(`latency_ms`) and loss percentage (`packet_loss_pct`, 0–100). Both come from
+LibreNMS `device_stats` in one query per map refresh. The initial embed, live
+JSON and SSE share these fields. Missing, future-dated or expired samples
+return nulls. The age limit applies to `ping_last_timestamp`, the row's ping
+update time. LibreNMS can retain individual values across failed checks.
+At 100% loss, `latency_ms` is null even if a prior RTT remains stored.
+See [ping display and configuration](EMBED.md#ping-latency-and-packet-loss).
 
 ### Map JSON payload
 

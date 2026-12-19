@@ -45,7 +45,8 @@ return [
     'link_style' => 'straight',         // Default via_style: straight | angled | curved
     'show_bandwidth' => true,           // Show bandwidth labels on embed viewer
     'show_percentages' => true,         // Show percentage labels on embed viewer
-    'show_node_metrics' => true,        // Show node CPU/mem utilization on embed viewer
+    'show_node_metrics' => true,        // Show CPU, memory and ping metrics on nodes
+    'ping_max_age' => 900,              // Seconds since the last LibreNMS ping update. Zero disables ping metrics.
     'debug' => env('WEATHERMAPNG_DEBUG', false), // Log per-endpoint traffic counters to the application log for diagnosing link utilization
     'security' => [
         'allow_embed' => true,

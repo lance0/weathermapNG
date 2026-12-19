@@ -94,9 +94,10 @@ Everything in this section is unshipped. Items move to
 - [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
 - [ ] **Scheduled reports** — daily/weekly snapshots, email delivery, and
   PDF/PNG generation for NOC walls, extending `bin/map-poller.php`.
-- [ ] **Metrics beyond CPU/memory** — latency (LibreNMS services API,
-  `service_type=ping`), packet loss (`service_ds` loss datasource), and custom
-  SNMP OID support if it can avoid unreliable polling.
+- [x] **Device ping metrics** — poller-to-device latency and packet loss on
+  nodes, with both endpoints in link tooltips.
+- [ ] **Direct path metrics and custom OIDs** — require a known measurement
+  source for each path and reuse existing LibreNMS collection.
 
 ### Long term
 
@@ -501,7 +502,7 @@ Want to help? Check out:
 2. **Historical playback and reports**: RRD time-range playback and scheduled
    NOC-wall snapshots.
 3. **Export formats**: Visio/draw.io if requested.
-4. **Metrics beyond CPU/memory**: latency, packet loss, and custom OIDs.
+4. **Additional metrics**: direct path measurements and custom OIDs.
 5. **Multi-user editing**: presence, conflict resolution, and edit locking.
 6. **Rendering above 300 nodes**: the WebGL engine work.
 7. **Integration**: API v2, plugin ecosystem, and external data sources.

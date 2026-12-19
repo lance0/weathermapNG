@@ -31,7 +31,7 @@ A basic iframe:
 | `interval` | `weathermapng.client_refresh` (`60`) | Seconds between polls and between SSE frames. The server clamps SSE to 1–60. |
 | `max` | `300` | SSE stream lifetime in seconds before reconnect. The server clamps to 5–600. |
 | `graphs` | `1` | RRD graph popup on hover. `0` disables; always off in kiosk mode. |
-| `metrics` | `weathermapng.show_node_metrics` (`1`) | CPU/MEM line on nodes. `0` hides it. |
+| `metrics` | `weathermapng.show_node_metrics` (`1`) | CPU, memory and ping metrics. `0` hides them. |
 | `nav` | `1` | Zoom buttons, wheel zoom, drag-pan, and double-click zoom. `0` disables all of them. |
 | `minz` | `0.5` | Minimum zoom level. |
 | `maxz` | `4` | Maximum zoom level. |
@@ -68,6 +68,25 @@ Colors and legend bands come from `weathermapng.colors` and
 - The payload shape is documented in
   [API: live payload](API.md#live-payload).
 
+## Ping latency and packet loss
+
+For nodes associated with a LibreNMS device, **RTT** shows the average
+round-trip time of the last recorded ping in milliseconds. **Loss** shows the
+percentage of probes that received no reply. Partial loss appears in amber.
+At 100% loss the label turns red and omits the previous successful RTT.
+Missing readings stay blank. These labels leave device status and link
+utilization colors unchanged.
+
+Hover over a node for its reading or over a link to compare the two endpoints.
+Each reading measures the path from a LibreNMS poller to one device. The two
+devices may use different pollers. These values cannot establish delay or
+loss directly between the endpoints.
+
+WeathermapNG reads existing LibreNMS statistics without sending any probes.
+By default, updates older than 15 minutes disappear on the next refresh.
+Set `weathermapng.ping_max_age` in seconds to suit the polling interval, or
+set it to `0` to turn off ping lookups while keeping CPU and memory.
+
 ## Exports
 
 Open **Export options** in the embed toolbar or **Actions → Export PNG, SVG
@@ -84,7 +103,7 @@ viewport. All rendering stays in the browser.
   a 2×2 or 3×3 grid of pages in reading order. Allow pop-ups, then click
   **Print / Save as PDF** in the preview and select a printer or PDF destination.
 
-These static exports omit background images, animation, CPU/memory lines and
+These static exports omit background images, animation, CPU/memory and ping lines and
 interactive controls. To capture the live overlay and background, use the
 embed toolbar's quick **Export PNG** button.
 
@@ -93,7 +112,7 @@ embed toolbar's quick **Export PNG** button.
 | Export | Content | Filename |
 |--------|---------|----------|
 | PNG | The visible viewport: background, map, labels, and flow particles at the current zoom/pan. | `weathermap-<mapId>.png` |
-| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, Σ traffic when live values exist, and link labels. No animation, CPU/MEM line, minimap, or current zoom. | `weathermap-<mapId>.svg` |
+| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, Σ traffic when live values exist, and link labels. No animation, CPU/MEM or ping lines, minimap, or current zoom. | `weathermap-<mapId>.svg` |
 
 The SVG is a self-contained document: `viewBox` matches the map dimensions, the
 background rect uses `map.background`, and there are no external assets,
@@ -117,10 +136,9 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
   apply on top of this budget.
 - **Zoomed-out labels.** Below zoom `0.6`, nodes keep their name but drop the
-  Σ traffic and CPU/MEM lines. Link labels are unaffected; zoom in to restore
+  Σ traffic, CPU/MEM and ping lines. Link labels are unaffected; zoom in to restore
   them.
-- **`?metrics=0`.** Hides only the CPU/MEM line; node names and traffic totals
-  stay visible.
+- **`?metrics=0`.** Hides CPU/MEM and ping labels and ping tooltips. Node names and traffic totals stay visible.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles
   start disabled and dash-animation offsets stop advancing. Use the Flow button
   to enable them. The map stays fully readable.
@@ -216,7 +234,7 @@ embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 | `401` on the embed URL | Token mismatch; the environment may still hold an old value. |
 | Traffic never updates | Reverse proxy buffering blocks SSE; try `?sse=0&interval=30`. |
 | Graph popups never appear | `graphs=0`, kiosk mode, or an anonymous token request (RRD needs a session). |
-| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic and CPU/MEM lines. |
+| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic, CPU/MEM and ping lines. |
 | Flow animation missing | The map has over 1500 links (flow is skipped), Flow is off, or reduced motion is set. |
 | Map appears small with margins | The viewer fits the map at scale ≤1 and centers it; match the iframe aspect ratio to the map. |
 
