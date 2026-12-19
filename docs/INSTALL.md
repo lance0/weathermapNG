@@ -22,6 +22,7 @@ unreleased changes after it.
 - [Configuration and precedence](#configuration-and-precedence)
 - [Updating](#updating)
 - [Diagnostics and targeted recovery](#diagnostics-and-targeted-recovery)
+  - [Composer sees an old plugin version](#composer-sees-an-old-plugin-version)
 - [Backup and recovery](#backup-and-recovery)
 - [Testing and qualification](#testing-and-qualification)
 
@@ -309,6 +310,7 @@ From the checkout under the runtime user,
 
 | Report layer / symptom | Targeted action |
 |---|---|
+| `plugin:add` or `daily.sh` reports a `symfony/process` conflict | [Check which plugin checkout Composer sees](#composer-sees-an-old-plugin-version). |
 | Wrong root or bootstrap unavailable | Set `LIBRENMS_PATH` to the intended initialized LibreNMS root; verify the runtime user can read it. |
 | Root requirement, registry, provider, routes, or enabled row missing | Rerun `quick-install.sh` under the same runtime user/home. Resolve its first failing step; do not substitute a source-file route check. |
 | Database unavailable or required schema missing | Restore connectivity/permissions on the selected LibreNMS connection, then rerun the installer. Do not point setup at a guessed second database. |
@@ -322,6 +324,36 @@ every map, template, saved version and favorite. Its `utf8mb4_bin`
 collation warnings for JSON columns `wmng_map_templates.config`, `wmng_nodes.meta`,
 `wmng_maps.options`, and `wmng_links.style` are expected MySQL/MariaDB JSON behavior.
 Do not change JSON column collations merely to silence those warnings.
+
+### Composer sees an old plugin version
+
+If Composer reports that WeathermapNG 1.16.0 requires `symfony/process ^7.0`
+while LibreNMS locks it to 8.2.0, check the plugin source first. The installer
+registers a local [Composer path repository](https://getcomposer.org/doc/05-repositories.md#path).
+Composer reads the version from that checkout's `composer.json`. Publishing a
+GitHub release, refreshing Packagist or running `daily.sh` leaves the checkout
+unchanged.
+
+Use the same account and home directory as the LibreNMS updater. From the
+LibreNMS root, run the following command.
+
+```bash
+cd /opt/librenms
+composer show --all librenms/weathermapng
+```
+
+Check `versions`, the `[path]` directory on the `dist` line and the
+`symfony/process` requirement.
+
+- **Only 1.16.0 appears at the expected path.** [Back up](#backup-and-recovery)
+  and follow the [upgrade steps](#updating) for Git, archive or Docker installs.
+  Both v1.17.0 and v1.17.1 allow `^7.0 || ^8.1`. You can keep Symfony 8.2.0
+  without deleting LibreNMS's `composer.lock`.
+- **The path is wrong or Composer cannot find the package.** Check the runtime
+  user's Composer home and [repository registration](#registration-contract)
+  before changing the checkout.
+
+After upgrading, repeat the command to confirm the selected version and path.
 
 ## Backup and recovery
 
