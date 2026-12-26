@@ -224,6 +224,20 @@ LibreNMS session access; see [embedding](EMBED.md) for external viewers.
 
 ## Updating
 
+Run `./bin/check-update.php` from the plugin directory to compare this copy
+with the latest stable GitHub release. It shows the release notes link and,
+when a newer version is available, next steps for your source and Docker.
+The check reads local metadata and makes one public HTTPS request to
+`api.github.com` using PHP. It needs no credentials, never runs automatically
+and makes no changes. It checks version numbers only. A match does not verify
+local edits, the deployed code or the running web process.
+
+Exit status is 0 for a successful comparison, 1 for an unavailable result and
+2 for invalid arguments. If the script is missing on an older release or PHP
+cannot reach GitHub, review the
+[latest release](https://github.com/lance0/weathermapNG/releases/latest)
+and follow the steps below.
+
 Back up first as described below. A LibreNMS update and a plugin upgrade are
 separate operations:
 
@@ -254,9 +268,11 @@ branch with an upstream uses `git pull --ff-only`; dirty tracked files, a missin
 upstream, or a failed pull stop before installation. Keep operator configuration
 in the root published config or persistent environment, outside tracked source.
 
-For an archive upgrade, replace source with the selected release while retaining
-operator-owned data/output, then run `quick-install.sh`. Do not extract unrelated
-or older source over a running deployment.
+For an archive upgrade, unpack the selected release into a staging directory.
+Replace the source at the existing registered plugin path, preserving
+operator-owned data and output. As `librenms`, run `./quick-install.sh` from
+that registered path. The installer rejects a different directory when
+Composer already points to the existing installation.
 
 For Docker, select the desired tag in the host checkout, then recreate only the
 app with the same Compose project, volumes, source/hook mounts, and image. If a
