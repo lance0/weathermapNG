@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore live port traffic when LibreNMS returns Eloquent models or preloads
+  devices. RRD reads now use the requested time window, recognize headers
+  containing error counters and keep the latest numeric sample per counter
+  when a poll returns partial or unknown data (#92).
+
 ## [1.17.1] - 2026-12-07
 
 ### Upgrade notes

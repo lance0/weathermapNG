@@ -4,7 +4,6 @@
 namespace LibreNMS\Plugins\WeathermapNG\RRD;
 
 use Symfony\Component\Process\Process;
-use Symfony\Component\Process\Exception\ProcessFailedException;
 
 class RRDTool
 {
@@ -41,12 +40,23 @@ class RRDTool
 
     public function fetch($rrdPath, $metric, $period = '1h')
     {
-        if (!file_exists($rrdPath)) {
-            return [];
+        return $this->parseRRDOutput($this->fetchOutput($rrdPath, $period), $metric);
+    }
+
+    private function fetchOutput(string $rrdPath, string $period): string
+    {
+        if (!file_exists($rrdPath) || !preg_match('/^([0-9]+)([smhdw])$/D', $period, $matches)) {
+            return '';
         }
 
-        $start = strtotime("-{$period}");
+        // Compact periods such as "5m" can be read as time zones by strtotime.
+        $units = ['s' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, 'w' => 604800];
+        $seconds = (int) $matches[1] * $units[$matches[2]];
         $end = time();
+        if ($seconds <= 0 || $seconds > $end) {
+            return '';
+        }
+        $start = $end - $seconds;
 
         $command = [
             $this->rrdtoolPath,
@@ -62,74 +72,48 @@ class RRDTool
         $process = new Process($command);
         $process->run();
 
-        if (!$process->isSuccessful()) {
-            return [];
-        }
+        return $process->isSuccessful() ? $process->getOutput() : '';
+    }
 
-        $output = $process->getOutput();
-        return $this->parseRRDOutput($output, $metric);
+    /**
+     * @return \Generator<int, array{list<string>, list<string>}> Timestamp => [headers, values]
+     */
+    private function fetchRows(string $output): \Generator
+    {
+        $headers = [];
+        foreach (explode("\n", $output) as $line) {
+            $line = trim($line);
+            // INERRORS and OUTERRORS are valid column names.
+            if ($line === '' || stripos($line, 'error:') === 0 || stripos($line, 'rrdtool') === 0) {
+                continue;
+            }
+
+            if (!str_contains($line, ':')) {
+                if (!$headers) {
+                    $headers = preg_split('/\s+/', $line);
+                    if (in_array(strtolower($headers[0]), ['timestamp', 'time'], true)) {
+                        array_shift($headers);
+                    }
+                }
+                continue;
+            }
+
+            [$timestamp, $values] = explode(':', $line, 2);
+            if (is_numeric($timestamp)) {
+                yield (int) $timestamp => [$headers, preg_split('/\s+/', trim($values))];
+            }
+        }
     }
 
     private function parseRRDOutput($output, $metric)
     {
-        $lines = explode("\n", trim($output));
         $data = [];
-        $headerParsed = false;
-        $metricIndex = 0;
-
-        foreach ($lines as $line) {
-            $line = trim($line);
-
-            if (empty($line)) {
-                continue;
-            }
-
-            if (stripos($line, 'error') !== false || stripos($line, 'rrdtool') === 0) {
-                continue;
-            }
-
-            if (!$headerParsed && strpos($line, ':') === false) {
-                $headers = preg_split('/\s+/', $line);
-
-                if (isset($headers[0]) && in_array(strtolower($headers[0]), ['timestamp', 'time'], true)) {
-                    array_shift($headers);
-                }
-
-                $metricIndex = $this->getMetricIndex($metric, $headers);
-                $headerParsed = true;
-                continue;
-            }
-
-            if (strpos($line, ':') !== false) {
-                $parts = explode(':', $line, 2);
-                if (count($parts) !== 2) {
-                    continue;
-                }
-
-                list($timestamp, $values) = $parts;
-                $timestamp = trim($timestamp);
-                $values = trim($values);
-
-                if (!is_numeric($timestamp)) {
-                    continue;
-                }
-
-                $valueArray = preg_split('/\s+/', $values);
-                $value = isset($valueArray[$metricIndex]) ? trim($valueArray[$metricIndex]) : null;
-
-                if (
-                    $value !== null &&
-                    $value !== 'nan' &&
-                    $value !== 'NAN' &&
-                    $value !== 'U' &&
-                    $value !== '-nan' &&
-                    is_numeric($value)
-                ) {
-                    $data[] = [
-                        'timestamp' => (int)$timestamp,
-                        'value' => (float)$value
-                    ];
-                }
+        $metricIndex = null;
+        foreach ($this->fetchRows($output) as $timestamp => [$headers, $values]) {
+            $metricIndex ??= $this->getMetricIndex($metric, $headers);
+            $value = $values[$metricIndex] ?? null;
+            if ($this->isValidValue($value)) {
+                $data[] = ['timestamp' => $timestamp, 'value' => (float) $value];
             }
         }
 
@@ -138,16 +122,7 @@ class RRDTool
 
     private function getMetricIndex($metric, $headers)
     {
-        $metricMap = [
-            'traffic_in' => ['traffic_in', 'INOCTETS'],
-            'traffic_out' => ['traffic_out', 'OUTOCTETS'],
-            'packets_in' => ['packets_in', 'INPKTS'],
-            'packets_out' => ['packets_out', 'OUTPKTS'],
-            'errors_in' => ['errors_in', 'INERRORS'],
-            'errors_out' => ['errors_out', 'OUTERRORS'],
-        ];
-
-        $possibleNames = $metricMap[$metric] ?? [$metric];
+        $possibleNames = $this->allKnownMetrics()[$metric] ?? [$metric];
 
         foreach ($possibleNames as $name) {
             $index = array_search($name, $headers);
@@ -172,25 +147,17 @@ class RRDTool
     }
 
     /**
-     * Fetch the last row of every column from an RRD file in a single rrdtool invocation.
+     * Fetch the latest numeric sample for each available metric in one invocation.
      *
-     * Returns an associative array mapping canonical metric names (traffic_in,
-     * traffic_out, …) to their last numeric value, or null when unavailable.
-     *
-     * @return array<string, float|null>
+     * @return array<string, float>
      */
     public function getLastValues($rrdPath): array
     {
-        $row = $this->fetchLastRow($rrdPath, '5m');
-
-        if (empty($row)) {
-            return [];
-        }
-
+        $row = $this->parseLastRow($this->fetchOutput($rrdPath, '5m'));
         $result = [];
         foreach ($this->allKnownMetrics() as $canonical => $aliases) {
             foreach ($aliases as $alias) {
-                if (array_key_exists($alias, $row) && $this->isValidValue($row[$alias])) {
+                if (isset($row[$alias])) {
                     $result[$canonical] = (float) $row[$alias];
                     continue 2;
                 }
@@ -201,98 +168,28 @@ class RRDTool
     }
 
     /**
-     * Run rrdtool fetch once and return the last data row keyed by column header.
+     * A poll may report only one direction. Keep the last numeric value
+     * of each column independently within the requested window.
      *
-     * @return array<string, string|null>
-     */
-    private function fetchLastRow($rrdPath, $period = '1h')
-    {
-        if (!file_exists($rrdPath)) {
-            return [];
-        }
-
-        $start = strtotime("-{$period}");
-        $end = time();
-
-        $command = [
-            $this->rrdtoolPath,
-            'fetch',
-            $rrdPath,
-            'AVERAGE',
-            '-s',
-            (string)$start,
-            '-e',
-            (string)$end,
-        ];
-
-        $process = new Process($command);
-        $process->run();
-
-        if (!$process->isSuccessful()) {
-            return [];
-        }
-
-        return $this->parseLastRow($process->getOutput());
-    }
-
-    /**
-     * Parse rrdtool fetch output and return the last valid data row keyed by header.
-     *
-     * @return array<string, string|null>
+     * @return array<string, string>
      */
     private function parseLastRow($output): array
     {
-        $lines = explode("\n", trim($output));
-        $headers = [];
-        $headerParsed = false;
         $lastRow = [];
-
-        foreach ($lines as $line) {
-            $line = trim($line);
-
-            if (empty($line)) {
-                continue;
-            }
-
-            if (stripos($line, 'error') !== false || stripos($line, 'rrdtool') === 0) {
-                continue;
-            }
-
-            if (!$headerParsed && strpos($line, ':') === false) {
-                $headers = preg_split('/\s+/', $line);
-
-                if (isset($headers[0]) && in_array(strtolower($headers[0]), ['timestamp', 'time'], true)) {
-                    array_shift($headers);
+        foreach ($this->fetchRows($output) as [$headers, $values]) {
+            foreach ($headers as $i => $name) {
+                if ($this->isValidValue($values[$i] ?? null)) {
+                    $lastRow[$name] = $values[$i];
                 }
-
-                $headerParsed = true;
-                continue;
-            }
-
-            if (strpos($line, ':') !== false) {
-                $parts = explode(':', $line, 2);
-                if (count($parts) !== 2) {
-                    continue;
-                }
-
-                [$timestamp, $values] = $parts;
-                $timestamp = trim($timestamp);
-                $values = trim($values);
-
-                if (!is_numeric($timestamp)) {
-                    continue;
-                }
-
-                $valueArray = preg_split('/\s+/', $values);
-                $row = [];
-                foreach ($headers as $i => $name) {
-                    $row[$name] = isset($valueArray[$i]) ? trim($valueArray[$i]) : null;
-                }
-                $lastRow = $row;
             }
         }
 
         return $lastRow;
+    }
+
+    private function isValidValue($value): bool
+    {
+        return is_numeric($value) && is_finite((float) $value);
     }
 
     /**
@@ -308,16 +205,6 @@ class RRDTool
             'errors_in' => ['errors_in', 'INERRORS'],
             'errors_out' => ['errors_out', 'OUTERRORS'],
         ];
-    }
-
-    private function isValidValue($value): bool
-    {
-        return $value !== null
-            && $value !== 'nan'
-            && $value !== 'NAN'
-            && $value !== 'U'
-            && $value !== '-nan'
-            && is_numeric($value);
     }
 
     public function getAverageValue($rrdPath, $metric, $period = '1h')
