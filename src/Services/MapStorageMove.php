@@ -37,11 +37,18 @@ final class MapStorageMove
         if (!$this->rows('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [$schema])) {
             throw new DomainException("Database $schema is missing or inaccessible. Ask your DBA to provision it for the existing LibreNMS account. See docs/STORAGE.md.");
         }
-        // Require verifiable grants for ongoing writes, upgrades and the inverse move.
+        // Global grants can be partially revoked on a single MySQL schema.
+        // Only count direct grants, including literal underscores in GRANT patterns.
+        $pattern = $schema;
+        if (str_contains($schema, '_')) {
+            $partial = $this->rows("SHOW GLOBAL VARIABLES LIKE 'partial_revokes'");
+            if (($partial[0][1] ?? 'OFF') === 'OFF') {
+                $pattern = str_replace('_', '\\_', $schema);
+            }
+        }
         $grantee = "GRANTEE = CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(), '@', 1)), '@', QUOTE(SUBSTRING_INDEX(CURRENT_USER(), '@', -1)))";
         $grants = $this->rows("SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES
-            WHERE $grantee AND TABLE_SCHEMA = ?
-            UNION SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE $grantee", [$schema]);
+            WHERE $grantee AND CAST(TABLE_SCHEMA AS BINARY) IN (?, ?)", [$schema, $pattern]);
         $required = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'INDEX', 'REFERENCES'];
         $missing = array_diff($required, array_column($grants, 0));
         if ($missing) {
@@ -101,6 +108,11 @@ final class MapStorageMove
      */
     public function run(?string $target, bool $rollback, bool $apply, callable $output): void
     {
+        // RENAME implicitly commits the pending record, but the final routing
+        // write would be rolled back on disconnect without session autocommit.
+        if ($apply && ($this->pdo->inTransaction() || (int) $this->pdo->query('SELECT @@SESSION.autocommit')->fetchColumn() !== 1)) {
+            throw new DomainException('Storage changes require autocommit enabled and no open transaction.');
+        }
         $core = $this->pdo->query('SELECT DATABASE()')->fetchColumn();
         $record = MapStorage::record($this->pdo);
         $pending = $record['pending'] ?? null;

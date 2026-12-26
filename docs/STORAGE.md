@@ -28,7 +28,10 @@ LibreNMS database configuration.
 2. Use a single writable MariaDB 10.6.1+ or MySQL 8.0.13+ server with InnoDB.
    This procedure assumes an unprefixed connection, no custom triggers or
    external foreign keys on map tables, and no replication filters or split
-   read/write routing. Review any custom views and jobs that name the tables.
+   read/write routing. Before previewing, ask the database administrator to
+   check for triggers and incoming or outgoing foreign keys linking the six
+   tables to other tables, including in other databases. The LibreNMS account
+   may only see part of that metadata. Review custom views and jobs too.
 3. Ask your database administrator for one empty database and direct grants
    for the existing LibreNMS account. For example, **replace** the account
    and host below with the exact existing grant identity. No new password,
@@ -41,10 +44,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
 ```
 
 Use a simple alphanumeric destination. The command accepts letters, digits,
-underscores and internal hyphens, up to 64 characters. An underscore can act
-as a wildcard in a database grant. The account needs the listed privileges
-on both databases for upgrades and rollback. Role-only or table-specific
-grants may fail preflight. Stay on shared storage if your host restricts grants.
+underscores and internal hyphens, up to 64 characters. Where database grants
+use wildcards, escape literal underscores (for example, `map\_data` for
+`map_data`). MySQL with [partial revokes](https://dev.mysql.com/doc/refman/8.4/en/partial-revokes.html)
+enabled treats underscores literally. The account needs direct database-level
+grants on both databases for upgrades and rollback. Preflight excludes global,
+role-only and table-specific privileges. Stay on shared storage if the host
+restricts grants.
 
 ## Preview, then move
 
@@ -56,7 +62,8 @@ Check the names and counts. Pause map edits, imports, scheduled writers and
 deployments on all hosts. Drain in-flight requests and take a verified backup
 of both databases and the [runtime configuration](INSTALL.md#backup-and-recovery).
 The command serializes moves and setup on the same LibreNMS database. It
-cannot stop requests already in progress.
+cannot stop requests already in progress. Applying a move requires a session
+with autocommit enabled and no open transaction.
 
 ```sh
 ./lnms weathermapng:storage --to=weathermapng --apply
@@ -98,9 +105,10 @@ Run the checks above before allowing writes.
 
 ## Undo or recover
 
-**Before downgrading to an older plugin**, pause writers, back up the pair
-and move the tables back using the current plugin. Older installers can
-create empty shared tables.
+**Before every rollback**, pause all writers and deployments, drain in-flight
+requests on all hosts and verify a fresh backup of both databases and runtime
+configuration. For a downgrade, finish the rollback with the current plugin
+before installing older code. Older installers can create empty shared tables.
 
 ```sh
 ./lnms weathermapng:storage --rollback

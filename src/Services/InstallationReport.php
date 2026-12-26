@@ -57,12 +57,17 @@ class InstallationReport
         $report['map_storage'] = 'unknown';
         try {
             if ($database) {
-                $report['map_storage'] = MapStorage::database() === null ? 'shared' : 'separate';
+                $separate = MapStorage::database() !== null;
+                $duplicate = $separate && $app->make('db')->table('information_schema.tables')
+                    ->whereRaw('TABLE_SCHEMA = DATABASE()')->whereIn('TABLE_NAME', MapStorage::TABLES)->exists();
+                $report['map_storage'] = $duplicate ? 'conflict' : ($separate ? 'separate' : 'shared');
             }
         } catch (\Throwable $e) {
             // Keep the report usable during an interrupted move.
         }
-        $check('map_storage', $report['map_storage'] !== 'unknown', $rootCommand . './lnms weathermapng:storage');
+        $check('map_storage', in_array($report['map_storage'], ['shared', 'separate'], true),
+            ($report['map_storage'] === 'conflict' ? 'Map tables exist in both databases. Inspect both copies before making changes. ' : '')
+            . $rootCommand . './lnms weathermapng:storage');
         $tableRecovery = $report['map_storage'] === 'shared'
             ? 'Check table permissions and schema. For missing tables, as the LibreNMS user: cd ' . escapeshellarg($plugin) . ' && php database/setup.php'
             : 'Check grants and run ' . $rootCommand . './lnms weathermapng:storage';

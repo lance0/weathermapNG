@@ -18,7 +18,7 @@ target_created=false
 cleanup() {
     for database in "$scratch" "$restore" "$target"; do
         if { [ "$database" = "$scratch" ] && "$created"; } || { [ "$database" = "$restore" ] && "$restore_created"; } || { [ "$database" = "$target" ] && "$target_created"; }; then
-            docker exec "$db_container" mariadb -uroot -e "REVOKE ALL ON \`$database\`.* FROM 'librenms'@'%';" || true
+            docker exec "$db_container" mariadb -uroot -e "REVOKE ALL ON \`${database//_/\\_}\`.* FROM 'librenms'@'%';" || true
             docker exec "$db_container" mariadb -uroot -e "DROP DATABASE \`$database\`;" || true
         fi
     done
@@ -28,7 +28,7 @@ trap cleanup EXIT
 # Environment overrides must reach the real child kernel, never a cached config.
 docker exec -u librenms -w "$root" "$app_container" php artisan config:clear
 runtime() {
-    docker exec -i -u librenms -e DB_DATABASE="$1" -e WMNG_PHASE="$2" -e LIBRENMS_PATH="$root" "$app_container" php <<'PHP'
+    docker exec -i -u librenms -e DB_DATABASE="$1" -e WMNG_PHASE="$2" -e WMNG_TARGET="$target" -e LIBRENMS_PATH="$root" "$app_container" php <<'PHP'
 <?php
 require getenv('LIBRENMS_PATH').'/vendor/autoload.php';
 $app = require getenv('LIBRENMS_PATH').'/bootstrap/app.php';
@@ -59,16 +59,36 @@ if ($phase === 'legacy') {
     $db::table('plugins')->insert($duplicate);
     if ($db::table('plugins')->where('plugin_name','WeathermapNG')->count() < 2) { throw new RuntimeException('Duplicate control absent'); }
 }
-if ($phase === 'interrupt') {
-    if (!str_starts_with($actual, 'wmng_upgrade_')) { throw new RuntimeException('Not scratch'); }
+if (in_array($phase, ['autocommit-off', 'transaction', 'before-rename', 'after-rename'], true)) {
+    $target = getenv('WMNG_TARGET');
+    if (!str_starts_with($actual, 'wmng_upgrade_') || !str_starts_with($target, 'wmngisolated')) {
+        throw new RuntimeException('Not scratch');
+    }
+    $pdo = $db::connection()->getPdo();
     $storage = LibreNMS\Plugins\WeathermapNG\Support\MapStorage::class;
-    $record = $storage::record($db::connection()->getPdo());
-    if (!$record || !str_starts_with($record['target'], 'wmngisolated')) { throw new RuntimeException('Wrong target'); }
+    if ($phase === 'autocommit-off' || $phase === 'transaction') {
+        $move = new LibreNMS\Plugins\WeathermapNG\Services\MapStorageMove($pdo);
+        $storage::lock($pdo);
+        if ($phase === 'transaction') { $pdo->beginTransaction(); } else { $pdo->exec('SET autocommit=0'); }
+        try {
+            $move->run($target, false, true, static function () {});
+            throw new RuntimeException('Unsafe session accepted');
+        } catch (DomainException $e) {
+            if (!str_contains($e->getMessage(), 'autocommit')) { throw $e; }
+        }
+        exit;
+    }
+    $before = $phase === 'before-rename';
+    $record = $storage::record($pdo);
+    if ($before ? $record !== null : ($record['target'] ?? null) !== $target) {
+        throw new RuntimeException('Unexpected storage location');
+    }
+    $record = ['core'=>$actual, 'target'=>$target];
     foreach ($storage::TABLES as $table) {
-        if ($schema::hasTable($table)) { throw new RuntimeException('Unexpected shared table'); }
+        if ($schema::hasTable($table) !== $before) { throw new RuntimeException('Unexpected shared table state'); }
         $record['pending'][$table] = $db::table($storage::table($table))->count();
     }
-    $db::table('config')->where('config_name', $storage::KEY)->update(['config_value'=>json_encode($record, JSON_THROW_ON_ERROR)]);
+    $db::table('config')->updateOrInsert(['config_name'=>$storage::KEY], ['config_value'=>json_encode($record, JSON_THROW_ON_ERROR)]);
     exit;
 }
 if ($phase === 'break') {
@@ -107,7 +127,7 @@ PHP
 runtime librenms full > "$work/original.json"
 docker exec "$db_container" mariadb -uroot -e "CREATE DATABASE \`$scratch\`;"
 created=true
-docker exec "$db_container" mariadb -uroot -e "GRANT ALL ON \`$scratch\`.* TO 'librenms'@'%';"
+docker exec "$db_container" mariadb -uroot -e "GRANT ALL ON \`${scratch//_/\\_}\`.* TO 'librenms'@'%';"
 docker exec "$db_container" mariadb-dump -uroot --single-transaction librenms > "$work/clone.sql"
 docker exec -i "$db_container" mariadb -uroot "$scratch" < "$work/clone.sql"
 [[ "$(runtime "$scratch" identity)" == "$scratch" ]]
@@ -133,7 +153,7 @@ docker exec "$db_container" mariadb-dump -uroot --single-transaction --routines 
 ! grep -qiE '^USE[[:space:]]' "$work/full.sql"
 docker exec "$db_container" mariadb -uroot -e "CREATE DATABASE \`$restore\`;"
 restore_created=true
-docker exec "$db_container" mariadb -uroot -e "GRANT ALL ON \`$restore\`.* TO 'librenms'@'%';"
+docker exec "$db_container" mariadb -uroot -e "GRANT ALL ON \`${restore//_/\\_}\`.* TO 'librenms'@'%';"
 [[ "$(runtime "$restore" identity)" == "$restore" ]]
 docker exec -i "$db_container" mariadb -uroot "$restore" < "$work/full.sql"
 runtime "$restore" full > "$work/restored.json"
@@ -181,9 +201,30 @@ sql "DROP TABLE $target.occupied;"
 storage --to="$target"
 runtime "$scratch" full > "$work/preview.json"
 cmp "$work/backup-before.json" "$work/preview.json"
+runtime "$scratch" autocommit-off
+runtime "$scratch" transaction
+
+# A metadata lock timeout leaves a pending record with every table still at the source.
+runtime "$scratch" before-rename
+if setup; then echo 'FAIL: setup ignored a pending rename'; exit 1; fi
+storage --rollback --apply
+[[ "$(sql "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$target'")" == 0 ]]
+[[ "$(sql "SELECT COUNT(*) FROM $scratch.config WHERE config_name='weathermapng.storage'")" == 0 ]]
+runtime "$scratch" full > "$work/cancelled.json"
+cmp "$work/backup-before.json" "$work/cancelled.json"
+setup
+
 storage --to="$target" --apply
 storage
 setup
+verify_storage() {
+    docker exec -u librenms -e DB_DATABASE="$scratch" -e LIBRENMS_PATH="$root" "$app_container" php "$plugin/verify-deployment.php"
+}
+verify_storage > "$work/separate.log"
+sql "CREATE TABLE $scratch.wmng_maps (id INT);"
+if verify_storage > "$work/conflict.log"; then echo 'FAIL: verifier accepted duplicate map storage'; exit 1; fi
+grep -q 'FAIL map_storage.*both databases' "$work/conflict.log"
+sql "DROP TABLE $scratch.wmng_maps;"
 for suite in favorites version; do
     docker exec -u librenms -e DB_DATABASE="$scratch" "$app_container" php "$plugin/tests/integration_${suite}_test.php"
 done
@@ -192,7 +233,7 @@ if ! grep -qi 'database schema correct' "$work/validate.log"; then echo 'FAIL: n
 if grep -q 'wmng_' "$work/validate.log"; then echo 'FAIL: map tables appear in LibreNMS validation'; exit 1; fi
 
 # Simulate a crash after the rename, before the final routing record write.
-runtime "$scratch" interrupt
+runtime "$scratch" after-rename
 if setup; then echo 'FAIL: setup ignored an interrupted move'; exit 1; fi
 storage --to="$target" --apply
 sql "REVOKE ALL ON $target.* FROM 'librenms'@'%';"

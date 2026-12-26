@@ -330,7 +330,13 @@ try {
 
     // Check if Schema facade is available
     if (Schema::getFacadeRoot() !== null) {
-        $pdo = Illuminate\Support\Facades\DB::connection()->getPdo();
+        $connection = Illuminate\Support\Facades\DB::connection();
+        // Laravel normally retries a lost connection. A replacement session
+        // would no longer hold the lock protecting the storage decision.
+        $connection->setReconnector(static function (): never {
+            throw new DomainException('Database connection lost during setup. Check ./lnms weathermapng:storage before retrying.');
+        });
+        $pdo = $connection->getPdo();
         MapStorage::lock($pdo);
         // A separate store is adopted only by the CLI after a complete move.
         // Never seed a second, empty set on lost grants or interrupted upgrades.
