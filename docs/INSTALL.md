@@ -2,7 +2,7 @@
 
 Canonical guide for installing, upgrading, configuring, diagnosing, and
 recovering WeathermapNG, a LibreNMS v2 Composer-discovered plugin served at
-`/plugin/WeathermapNG`. The current tagged release is v1.18.0; `main` contains
+`/plugin/WeathermapNG`. The current tagged release is v1.19.0; `main` contains
 unreleased changes after it.
 
 ## Choose a path
@@ -12,6 +12,7 @@ unreleased changes after it.
 | Native install from the release tag | [Native stable installation](#native-stable-installation). Stable, reviewed source. Needs Git and a plugin directory the runtime user can write. |
 | Docker Compose | [Docker stable installation](#docker-stable-installation). LibreNMS and dependencies run in containers. Preserve the volumes and `/data` across app recreation. |
 | Release archive | [Native stable installation](#native-stable-installation). The same installer without Git. Upgrades replace source by hand. |
+| Avoid `validate.php` warnings about map tables | [Optional separate storage](STORAGE.md). Requires a dedicated database on the same server and paired backups. |
 | Follow `main` | [Updating](#updating). Newest changes, including unreleased ones. Not a stable target. |
 
 ## Contents
@@ -50,7 +51,7 @@ Open a shell as the LibreNMS user, with that user's normal home:
 sudo -u librenms -H bash
 export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins"
-git clone --branch v1.18.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.19.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 ./quick-install.sh
 php verify-deployment.php --json
@@ -124,7 +125,7 @@ devices and ports in the editor. Canceling creates no data. **Browse Templates**
 From a host checkout of the selected release:
 
 ```bash
-git clone --branch v1.18.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.19.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 # Match ownership to PUID/PGID in the Compose file (defaults: 1000:1000).
 sudo chown -R 1000:1000 .
@@ -224,9 +225,18 @@ LibreNMS session access; see [embedding](EMBED.md) for external viewers.
 
 ## Updating
 
+**Upgrading from v1.18.0 or earlier?** Follow the Git, archive or Docker
+steps below. The update checker ships with v1.19.0. Existing maps stay in
+LibreNMS and no new database or credentials are required.
+
 Run `./bin/check-update.php` from the plugin directory to compare this copy
 with the latest stable GitHub release. It shows the release notes link and,
 when a newer version is available, next steps for your source and Docker.
+On Docker, run the check from the host checkout with PHP 8.2+ or use
+`docker compose -f docker-compose.simple.yml exec -u librenms librenms php /opt/librenms/html/plugins/WeathermapNG/bin/check-update.php`
+from the project directory. Substitute the existing Compose file and app service. A container may lack
+access to the host's Git metadata. Select the release on the host.
+
 The check reads local metadata and makes one public HTTPS request to
 `api.github.com` using PHP. It needs no credentials, never runs automatically
 and makes no changes. It checks version numbers only. A match does not verify
@@ -255,11 +265,10 @@ For a native Git checkout pinned to a tag, select the next reviewed release as
 sudo -u librenms -H bash
 export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins/WeathermapNG"
-git diff --quiet
-git diff --cached --quiet
-git fetch origin tag v1.18.0
-git checkout --detach v1.18.0
-./deploy.sh
+git diff --quiet && git diff --cached --quiet &&
+  git fetch origin tag v1.19.0 &&
+  git checkout --detach --no-overwrite-ignore refs/tags/v1.19.0 &&
+  ./deploy.sh
 exit
 ```
 
@@ -277,7 +286,7 @@ Composer already points to the existing installation.
 For Docker, select the desired tag in the host checkout, then recreate only the
 app with the same Compose project, volumes, source/hook mounts, and image. If a
 v1.17.0 app fails to start on a current LibreNMS image with `LibreNMS plugins
-table unavailable`, select v1.18.0 before recreating; the database and `/data`
+table unavailable`, select v1.19.0 before recreating; the database and `/data`
 volumes are preserved.
 
 ```bash
@@ -365,7 +374,7 @@ Check `versions`, the `[path]` directory on the `dist` line and the
 
 - **Only 1.16.0 appears at the expected path.** [Back up](#backup-and-recovery)
   and follow the [upgrade steps](#updating) for Git, archive or Docker installs.
-  Versions v1.17.0 through v1.18.0 allow `^7.0 || ^8.1`. You can keep Symfony 8.2.0
+  Versions v1.17.0 through v1.19.0 allow `^7.0 || ^8.1`. You can keep Symfony 8.2.0
   without deleting LibreNMS's `composer.lock`.
 - **The path is wrong or Composer cannot find the package.** Check the runtime
   user's Composer home and [repository registration](#registration-contract)
@@ -383,7 +392,7 @@ or writing.** Its old JSON format omitted templates, saved versions, and plugin
 settings, and its restore was unsafe. Existing files remain untouched; individual
 map JSON exports are useful for sharing, but are not a complete recovery backup.
 
-Back up a consistent **full LibreNMS database**, including the six `wmng_*`
+For shared storage, back up a consistent **full LibreNMS database**, including the six `wmng_*`
 tables and the `plugins` row/settings, together with matching application source
 and configuration. Pause user writes and scheduled/dispatcher work while taking
 the set; use your database's consistent-backup procedure for nontransactional

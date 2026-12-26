@@ -7,12 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-26
+
+### Upgrade notes
+
+Existing installations keep shared storage. No manual migration, new
+credentials or extra PHP extensions are required. Follow the
+[upgrade guide](https://github.com/lance0/weathermapNG/blob/v1.19.0/docs/INSTALL.md#updating)
+for Git, archive and Docker installs.
+
+**Answer n if LibreNMS offers to drop `wmng_*` tables.** The proposed fix
+deletes map data. To avoid the warning, see the
+[storage guide](https://github.com/lance0/weathermapNG/blob/v1.19.0/docs/STORAGE.md).
+Separate storage requires paired backups. Roll back storage before downgrading.
+
 ### Added
 
-- `./lnms weathermapng:storage` reports map counts and previews an optional,
-  reversible move out of the LibreNMS database. Shared storage stays the
-  default. Decline any `validate.php` fix that drops `wmng_*` tables. See
-  [storage and paired backups](docs/STORAGE.md) for details.
+- Run `./bin/check-update.php` in the plugin directory to compare the local
+  version with the latest stable GitHub release. The read-only check prints
+  a release link and upgrade steps for the installation type.
+- Run `./lnms weathermapng:storage` from LibreNMS to see the current storage
+  location and row counts. Preview an optional move to a dedicated database
+  on the same server with `--to=weathermapng`. Use `--rollback` to preview
+  a return to shared storage. Both directions require `--apply` to move data.
+- Setup, diagnostics and deployment checks warn about destructive schema fixes
+  and flag conflicting or unavailable map storage.
 
 ## [1.18.0] - 2026-12-26
 

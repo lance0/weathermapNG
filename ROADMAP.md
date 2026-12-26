@@ -2,7 +2,7 @@
 
 Where WeathermapNG is going, what already ships, and what remains open.
 
-Current release: **v1.18.0**. Last reviewed v1.18.0 (2026-12-26).
+Current release: **v1.19.0**. Last reviewed v1.19.0 (2026-12-26).
 Changes after the tag are listed under [Unreleased](CHANGELOG.md#unreleased).
 
 ## Contents
@@ -12,11 +12,11 @@ Changes after the tag are listed under [Unreleased](CHANGELOG.md#unreleased).
 | [Current status](#current-status) | Shipped feature set, plus unreleased work on `main` |
 | [Roadmap principles](#roadmap-principles) | How work is prioritized |
 | [Open work](#open-work) | Future and long-term items; all unshipped |
-| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.18.0 |
+| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.19.0 |
 | [Contributing](#contributing) | Where help is useful |
 | [Feedback](#feedback) | Where to file ideas |
 
-## Current Status: v1.18.0 (Stable) <a id="current-status"></a>
+## Current Status: v1.19.0 (Stable) <a id="current-status"></a>
 
 Stable. The core install, editor, rendering, and map-management workflows are in
 place, with the hardening and operator features below.
@@ -47,6 +47,7 @@ Shipped:
 - Map lifecycle webhooks with optional HMAC signatures
 - Gallery previews of real map and template topology
 - Composer path package install flow for LibreNMS
+- Read-only stable release checks and optional separate map storage
 - Weekly/manual install CI, upgrade lanes, and idempotent registration cleanup
 - Per-node style overrides (fill, label color, shape, size) with one-undo bulk
   apply, plus Ctrl/Cmd+A and bulk delete
@@ -136,6 +137,12 @@ These ideas are parked until the core product feels polished and maintainable.
 Shipped work, newest first. Summaries for v1.13.0 and later condense
 [CHANGELOG.md](CHANGELOG.md); earlier sections keep the detail recorded when the
 work landed.
+
+### v1.19.0
+
+- [x] **Update check** with release links and instructions for Git, archive and Docker installs.
+- [x] **Optional separate map storage** with preview, rollback, diagnostics
+  and [paired backup instructions](docs/STORAGE.md).
 
 ### v1.18.0
 

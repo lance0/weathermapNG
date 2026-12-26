@@ -58,8 +58,8 @@ const php = code => execFileSync('docker', ['exec', '-u', 'librenms', 'librenms-
         ]);
         await page.goto(`${base}/plugin/WeathermapNG`);
         await page.getByText('No maps yet').waitFor();
-        await page.getByRole('link', { name: 'Open diagnostics' }).count().then(n => assert.equal(n, 1));
-        await page.getByRole('link', { name: 'Read installation and recovery documentation' }).count().then(n => assert.equal(n, 1));
+        await page.getByRole('link', { name: 'Open diagnostics' }).waitFor({ state: 'visible' });
+        await page.getByRole('link', { name: 'Read installation and recovery documentation' }).waitFor({ state: 'visible' });
 
         await page.route('**/plugin/WeathermapNG/templates', route => route.fulfill({ status: 503, body: '{}' }));
         await modalAction('shown.bs.modal', () => page.getByRole('button', { name: 'Browse map templates' }).click());

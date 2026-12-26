@@ -44,9 +44,11 @@ Run after install or upgrade:
 7. As the runtime user in the plugin checkout, run
    `LIBRENMS_PATH=/opt/librenms php verify-deployment.php --json` and confirm
    every reported check is `ok`.
-8. Run LibreNMS `validate.php`; `wmng_*` extra-table warnings are expected unless
-   you are uninstalling. Answer **n** if it offers to fix them, because the fix
-   drops the plugin tables.
+8. From the LibreNMS directory, run `./lnms weathermapng:storage` and
+   `php validate.php -g database`. Shared storage can produce extra-table
+   warnings for `wmng_*`. Answer **n** to avoid deleting map data. With
+   [separate storage](STORAGE.md), investigate any remaining map table warnings
+   before making changes.
 9. Treat `utf8mb4_bin` collation warnings on `wmng_map_templates.config`,
    `wmng_nodes.meta`, `wmng_maps.options`, and `wmng_links.style` as expected
    MySQL/MariaDB JSON-column behavior. Do not change those collations.
@@ -97,7 +99,8 @@ the remaining state mismatch.
 Follow [backup and recovery](INSTALL.md#backup-and-recovery) and
 [targeted diagnostics](INSTALL.md#diagnostics-and-targeted-recovery). The legacy
 `bin/backup.php` command is retired; full database/config backups include
-templates, saved versions, and plugin settings.
+templates, saved versions, and plugin settings. Separate storage requires
+[a consistent backup of both databases](STORAGE.md#back-up-and-restore-a-pair).
 
 ## Security notes
 
@@ -132,6 +135,7 @@ controllers. The route-by-route list, including the token setup, is in the
 
 | WeathermapNG | LibreNMS | PHP | Database |
 |---|---|---|---|
+| 1.19.0 | 26.10.2 in Docker | 8.2+ (8.4 in Docker) | Shared by default. Optional moves require MariaDB 10.6.1+ or MySQL 8.0.13+ with InnoDB. |
 | 1.18.0 | 26.10.2 in Docker, latest stable recommended | 8.2+ (8.4 in Docker) | LibreNMS MySQL/MariaDB |
 | 1.17.1 | 26.11.x tested; latest stable recommended | 8.2+ (8.4 and 8.5 tested) | LibreNMS MySQL/MariaDB |
 

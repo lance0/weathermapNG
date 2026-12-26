@@ -17,7 +17,7 @@ history, and multi-select bulk edits.
 
 ![LibreNMS latest](https://img.shields.io/badge/LibreNMS-latest-88A0CE)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4)
-![Version 1.18.0](https://img.shields.io/badge/version-1.18.0-0078D4)
+![Version 1.19.0](https://img.shields.io/badge/version-1.19.0-0078D4)
 
 ## Quick start
 
@@ -28,7 +28,7 @@ permit that user to create the checkout.
 sudo -u librenms -H bash
 export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins"
-git clone --branch v1.18.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.19.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 ./quick-install.sh
 php verify-deployment.php --json
@@ -124,10 +124,14 @@ the task above. Main pages:
 
 ## Updating
 
-A LibreNMS update and a plugin upgrade are separate operations. Back up the
-database and configuration first, select the intended release, then follow
-[the upgrade procedure](docs/INSTALL.md#updating). The same procedure covers
-Docker deployments and archive-based installs.
+From the plugin directory, run `./bin/check-update.php` to check for a
+stable release. The command prints upgrade instructions and leaves the
+installation unchanged. On older releases, go straight to the
+[Git, Docker or archive upgrade steps](docs/INSTALL.md#updating).
+
+Back up the database and configuration before upgrading. Shared storage
+remains the default. With [separate map storage](docs/STORAGE.md), back up
+and restore both databases together.
 
 ## License
 

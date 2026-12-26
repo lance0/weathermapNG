@@ -17,7 +17,7 @@ cd /opt/librenms
 ```
 
 For Docker, use your existing Compose project and app service name. For example,
-run `docker compose exec -u librenms -w /opt/librenms librenms ./lnms weathermapng:storage`.
+run `docker compose -f docker-compose.simple.yml exec -u librenms -w /opt/librenms librenms ./lnms weathermapng:storage`.
 Use the same prefix for the commands below. Keep the existing volumes and
 LibreNMS database configuration.
 
