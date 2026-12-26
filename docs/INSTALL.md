@@ -268,9 +268,11 @@ branch with an upstream uses `git pull --ff-only`; dirty tracked files, a missin
 upstream, or a failed pull stop before installation. Keep operator configuration
 in the root published config or persistent environment, outside tracked source.
 
-For an archive upgrade, replace source with the selected release while retaining
-operator-owned data/output, then run `quick-install.sh`. Do not extract unrelated
-or older source over a running deployment.
+For an archive upgrade, unpack the selected release into a staging directory.
+Replace the source at the existing registered plugin path, preserving
+operator-owned data and output. As `librenms`, run `./quick-install.sh` from
+that registered path. The installer rejects a different directory when
+Composer already points to the existing installation.
 
 For Docker, select the desired tag in the host checkout, then recreate only the
 app with the same Compose project, volumes, source/hook mounts, and image. If a

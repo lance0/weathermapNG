@@ -46,6 +46,8 @@ final class UpdateCheckTest extends TestCase
         $report = $this->report();
         $this->assertStringContainsString('Update available', $report);
         $this->assertStringContainsString('v1.10.0 release archive', $report);
+        $this->assertStringContainsString('existing registered plugin path, preserving data and output', $report);
+        $this->assertStringContainsString('Run ./quick-install.sh as librenms from that registered path', $report);
         $this->assertStringContainsString('same Compose project and volumes', $report);
         $this->assertStringNotContainsString('git checkout', $report);
         $this->assertStringContainsString('Version numbers match', $this->report('v1.9.0'));

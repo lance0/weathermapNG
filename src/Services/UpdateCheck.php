@@ -41,7 +41,7 @@ final class UpdateCheck
             'pinned Git release' => "Confirm origin points to lance0/weathermapNG. As librenms in a clean checkout, run\n"
                 . "  git diff --quiet && git diff --cached --quiet && git fetch origin tag $tag && git checkout --detach --no-overwrite-ignore refs/tags/$tag && ./deploy.sh",
             'Git branch' => "Use ./deploy.sh to follow the branch upstream. That may include unreleased changes.",
-            'archive or source copy' => "Extract the $tag release archive into a clean directory, preserve data and output, then run ./quick-install.sh as librenms from the replacement source.",
+            'archive or source copy' => "Extract the $tag release archive into a staging directory. Replace the source at the existing registered plugin path, preserving data and output. Run ./quick-install.sh as librenms from that registered path.",
             default => "Verify the checkout and preserve any local commits before selecting a release.",
         };
 
