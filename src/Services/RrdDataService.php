@@ -3,11 +3,14 @@
 namespace LibreNMS\Plugins\WeathermapNG\Services;
 
 use LibreNMS\Plugins\WeathermapNG\RRD\RRDTool;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class RrdDataService
 {
+    private const DEVICE_COLUMNS = ['device_id', 'hostname', 'sysName'];
+
     private RRDTool $rrdTool;
     private array $portInfoCache = [];
     private array $deviceInfoCache = [];
@@ -20,6 +23,16 @@ class RrdDataService
         // configured LibreNMS RRD root when not provided.
         $this->rrdBase = $rrdBase ?? (string) config('weathermapng.rrd_base', '/opt/librenms/rrd');
     }
+
+    private function rowToArray(?object $row): ?array
+    {
+        if ($row === null) {
+            return null;
+        }
+
+        return $row instanceof Model ? $row->toArray() : (array) $row;
+    }
+
     public function preloadPortInfo(array $portIds): void
     {
         $ids = array_values(array_unique(array_filter($portIds, fn ($id) => $id > 0)));
@@ -35,7 +48,7 @@ class RrdDataService
                     ->get(['device_id', 'ifIndex', 'ifName', 'port_id'])->keyBy('port_id');
 
             foreach ($ids as $id) {
-                $this->portInfoCache[$id] = $rows->has($id) ? (array) $rows->get($id) : null;
+                $this->portInfoCache[$id] = $this->rowToArray($rows->get($id));
             }
         } catch (\Exception $e) {
             Log::debug('Failed to preload port info: ' . $e->getMessage());
@@ -52,12 +65,12 @@ class RrdDataService
         try {
             $rows = class_exists('\\App\\Models\\Device')
                 ? \App\Models\Device::whereIn('device_id', $ids)
-                    ->get(['hostname', 'sysName', 'rrd_path'])->keyBy('device_id')
+                    ->get(self::DEVICE_COLUMNS)->keyBy('device_id')
                 : DB::table('devices')->whereIn('device_id', $ids)
-                    ->get(['hostname', 'sysName', 'rrd_path'])->keyBy('device_id');
+                    ->get(self::DEVICE_COLUMNS)->keyBy('device_id');
 
             foreach ($ids as $id) {
-                $this->deviceInfoCache[$id] = $rows->has($id) ? (array) $rows->get($id) : null;
+                $this->deviceInfoCache[$id] = $this->rowToArray($rows->get($id));
             }
         } catch (\Exception $e) {
             Log::debug('Failed to preload device info: ' . $e->getMessage());
@@ -108,7 +121,7 @@ class RrdDataService
                 : DB::table('ports')->select('device_id', 'ifIndex', 'ifName', 'port_id')
                     ->where('port_id', $portId)->first();
 
-            return $this->portInfoCache[$portId] = $query ? (array) $query : null;
+            return $this->portInfoCache[$portId] = $this->rowToArray($query);
         } catch (\Exception $e) {
             Log::debug("Failed to get port info for port {$portId}: " . $e->getMessage());
             return null;
@@ -162,12 +175,12 @@ class RrdDataService
 
         try {
             $device = class_exists('\\App\\Models\\Device')
-                ? \App\Models\Device::select('hostname', 'sysName', 'rrd_path')
+                ? \App\Models\Device::select(self::DEVICE_COLUMNS)
                     ->where('device_id', $deviceId)->first()
-                : DB::table('devices')->select('hostname', 'sysName', 'rrd_path')
+                : DB::table('devices')->select(self::DEVICE_COLUMNS)
                     ->where('device_id', $deviceId)->first();
 
-            return $this->deviceInfoCache[$deviceId] = $device ? (array) $device : null;
+            return $this->deviceInfoCache[$deviceId] = $this->rowToArray($device);
         } catch (\Exception $e) {
             Log::debug("Failed to get device info for device {$deviceId}: " . $e->getMessage());
             return null;

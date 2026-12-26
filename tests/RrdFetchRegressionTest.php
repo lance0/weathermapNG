@@ -42,10 +42,12 @@ final class RrdFetchRegressionTest extends TestCase
     public static function periods(): array
     {
         return [
+            'seconds' => ['90s', 90],
             'five minutes' => ['5m', 300],
             'half hour' => ['30m', 1800],
             'hour' => ['1h', 3600],
             'day' => ['1d', 86400],
+            'week' => ['1w', 604800],
             'latest counters' => [null, 300],
         ];
     }
@@ -69,6 +71,15 @@ final class RrdFetchRegressionTest extends TestCase
         $this->assertGreaterThanOrEqual($before, $end);
         $this->assertLessThanOrEqual($after, $end);
         $this->assertSame($seconds, $end - $start);
+    }
+
+    public function test_invalid_lookbacks_do_not_start_a_fetch(): void
+    {
+        file_put_contents($this->file, "INOCTETS OUTOCTETS\n1700000000: 12 34\n");
+        foreach (['0m', '-5m', '1x', '9999999999999999999999d'] as $period) {
+            $this->assertSame([], $this->tool->fetch($this->file, 'traffic_in', $period));
+        }
+        $this->assertFileDoesNotExist($this->file . '.args');
     }
 
     public function test_error_counters_do_not_hide_the_outbound_column(): void
@@ -102,5 +113,19 @@ final class RrdFetchRegressionTest extends TestCase
     {
         file_put_contents($this->file, "INOCTETS OUTOCTETS\n1700000000: U -nan\n");
         $this->assertSame([], $this->tool->getLastValues($this->file));
+    }
+
+    public function test_latest_numeric_sample_is_tracked_per_counter(): void
+    {
+        file_put_contents($this->file, <<<'RRD'
+            INOCTETS OUTOCTETS INERRORS OUTERRORS
+            1700000000: 10 20 1 U
+            1700000060: NaN 3.5e+01 U U
+            1700000120: 0 U 2 -nan
+            1700000180: U -nan 3 U
+            RRD);
+        $this->assertSame([
+            'traffic_in' => 0.0, 'traffic_out' => 35.0, 'errors_in' => 3.0,
+        ], $this->tool->getLastValues($this->file));
     }
 }
