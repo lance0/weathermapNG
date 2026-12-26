@@ -5,9 +5,9 @@ broken is tracked in [ROADMAP.md](ROADMAP.md).
 
 ## Platform and data limits
 
-### LibreNMS database only
+### One MySQL or MariaDB server
 
-WeathermapNG uses LibreNMS's MySQL/MariaDB connection. PostgreSQL is not a
+WeathermapNG uses the LibreNMS connection for shared and separate storage. PostgreSQL is not a
 supported target ([deployment notes](docs/DEPLOYMENT.md#compatibility)).
 
 ### RRD access is required for real traffic
@@ -19,7 +19,7 @@ can separate a UI problem from a data-source problem
 
 ### LibreNMS `validate.php` flags plugin tables
 
-Extra `wmng_*` tables (`wmng_maps`, `wmng_nodes`, `wmng_links`,
+With shared storage, extra `wmng_*` tables (`wmng_maps`, `wmng_nodes`, `wmng_links`,
 `wmng_map_templates`, `wmng_map_versions`, `wmng_map_favorites`) and
 `utf8mb4_bin` JSON columns are expected. When `validate.php` asks "Attempt to fix
 this issue (y or n)?", answer **n**: its fix drops every `wmng_*` table, which
@@ -58,8 +58,9 @@ renders and round-trips. Unsupported directives are ignored rather than guessed.
 
 ### `bin/backup.php` is retired
 
-It exits non-zero without writing. Use a full LibreNMS database and
-configuration backup; single-map JSON exports are not a recovery backup
+It exits non-zero without writing. Back up the full LibreNMS database and
+configuration. Include the separate map database when enabled. Single-map
+JSON exports cannot restore an installation
 ([backup guidance](docs/INSTALL.md#backup-and-recovery)).
 
 ## Browser and CI coverage

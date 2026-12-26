@@ -51,7 +51,7 @@ Webhooks are outbound only; see [Webhooks](#webhooks).
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| `GET` | `/plugin/WeathermapNG` | Session | Map index. Redirects to the installer when the `wmng_` tables are missing. |
+| `GET` | `/plugin/WeathermapNG` | Session | Map index. Missing shared tables redirect to the installer. An unavailable separate store or interrupted move returns HTTP 503. |
 | `GET` | `/plugin/WeathermapNG/editor/{map?}` | Session | Editor for one map, or a new map when `{map}` is omitted. |
 | `GET` | `/plugin/WeathermapNG/view/{map}` | Session | Redirects to the embed view. `404` when the map does not exist. |
 

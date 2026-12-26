@@ -20,6 +20,8 @@ short overview; everything else lives here.
 
 | Page | Scope |
 |------|-------|
+| [Check for updates](INSTALL.md#updating) | Compare versions and upgrade a Git checkout, archive or Docker deployment. |
+| [Map storage](STORAGE.md) | Handle LibreNMS schema warnings, preview a move, back up both databases and roll back. |
 | [Deployment](DEPLOYMENT.md) | Production checks, public probes, [diagnostics](DEPLOYMENT.md#diagnostics), optional poller, authorization model, and compatibility. |
 | [Performance](PERFORMANCE.md) | Caching, RRD and live-data cost, browser rendering, suggested map budgets, and a profiling checklist. |
 
