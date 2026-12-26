@@ -47,8 +47,13 @@ final class MapStorageMove
             }
         }
         $grantee = "GRANTEE = CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(), '@', 1)), '@', QUOTE(SUBSTRING_INDEX(CURRENT_USER(), '@', -1)))";
-        $grants = $this->rows("SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES
+        $grants = $this->rows("SELECT PRIVILEGE_TYPE, TABLE_SCHEMA FROM information_schema.SCHEMA_PRIVILEGES
             WHERE $grantee AND CAST(TABLE_SCHEMA AS BINARY) IN (?, ?)", [$schema, $pattern]);
+        // MySQL can use just the first matching grant. Never combine a
+        // wildcard entry with a literal one to infer effective privileges.
+        if ($pattern !== $schema && in_array($schema, array_column($grants, 1), true)) {
+            throw new DomainException("Wildcard grant on $schema. Ask the DBA for a single literal grant on $pattern. See docs/STORAGE.md.");
+        }
         $required = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'INDEX', 'REFERENCES'];
         $missing = array_diff($required, array_column($grants, 0));
         if ($missing) {
@@ -113,6 +118,8 @@ final class MapStorageMove
         if ($apply && ($this->pdo->inTransaction() || (int) $this->pdo->query('SELECT @@SESSION.autocommit')->fetchColumn() !== 1)) {
             throw new DomainException('Storage changes require autocommit enabled and no open transaction.');
         }
+        // Metadata locks can also block preflight reads and status checks.
+        $this->pdo->exec('SET SESSION lock_wait_timeout = 10');
         $core = $this->pdo->query('SELECT DATABASE()')->fetchColumn();
         $record = MapStorage::record($this->pdo);
         $pending = $record['pending'] ?? null;
@@ -125,7 +132,7 @@ final class MapStorageMove
                 throw new DomainException("Interrupted move between $core and $selected. Preview --to=$selected or --rollback to recover.");
             }
             if ($selected !== null && array_intersect(MapStorage::TABLES, array_keys($this->inventory($core)))) {
-                throw new DomainException('Map tables also exist in the LibreNMS database. Check both copies before continuing.');
+                throw new DomainException(MapStorage::CONFLICT);
             }
             $output($selected !== null ? "Separate map storage in $selected. Include both databases in backups." : 'Shared storage. Decline any validate.php fix that drops wmng_* tables.');
             foreach ($this->inspect($selected ?? $core) as $table => $count) {
@@ -145,6 +152,19 @@ final class MapStorageMove
         $target ??= $selected;
         MapStorage::validateNames($core, $target);
         self::checkVersion($this->pdo->query('SELECT VERSION()')->fetchColumn());
+        // Two installations may be offered the same empty database. Both
+        // locks are nonblocking, including when moves run in opposite directions.
+        MapStorage::lock($this->pdo, $target);
+        try {
+            $this->move($core, $target, $record, $rollback, $apply, $output);
+        } finally {
+            MapStorage::unlock($this->pdo, $target);
+        }
+    }
+
+    private function move(string $core, string $target, ?array $record, bool $rollback, bool $apply, callable $output): void
+    {
+        $pending = $record['pending'] ?? null;
         $this->requireAccess($core);
         $this->requireAccess($target);
 
@@ -152,7 +172,7 @@ final class MapStorageMove
         $separate = array_keys($this->inventory($target));
         $atCore = count($shared) === count(MapStorage::TABLES) && !$separate;
         $atTarget = !$shared && count($separate) === count(MapStorage::TABLES) && !array_diff(MapStorage::TABLES, $separate);
-        if ((!$atCore && !$atTarget) || ($pending === null && $atCore !== ($selected === null))) {
+        if ((!$atCore && !$atTarget) || ($pending === null && $atCore !== ($record === null))) {
             throw new DomainException('Storage is ambiguous. Expected six tables at the recorded source and an empty destination. No tables were moved.');
         }
         $from = $atCore ? $core : $target;
@@ -181,7 +201,6 @@ final class MapStorageMove
             }
             $renames = array_map(fn ($table) => "`$from`.`$table` TO `$to`.`$table`", MapStorage::TABLES);
             // DDL implicitly commits. Never drop, copy, disable FKs or retry piecemeal.
-            $this->pdo->exec('SET SESSION lock_wait_timeout = 10');
             $this->pdo->exec('RENAME TABLE ' . implode(', ', $renames));
             if ($this->inspect($to) !== $counts || array_intersect(MapStorage::TABLES, array_keys($this->inventory($from)))) {
                 throw new DomainException('Verification failed. Keep writers stopped and check both databases against the backup.');

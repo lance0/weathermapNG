@@ -346,6 +346,8 @@ try {
                 if (Schema::hasTable($table) || !MapStorage::hasTable($table)) {
                     throw new DomainException('Ambiguous or incomplete map storage. Run ./lnms weathermapng:storage and check grants.');
                 }
+                // Other grants can keep metadata visible after SELECT is revoked.
+                $connection->table(MapStorage::table($table))->useWritePdo()->limit(0)->get();
             }
         }
         echo "Checking database tables...\n\n";

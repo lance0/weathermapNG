@@ -13,7 +13,7 @@
             @elseif ($installationReport['map_storage'] === 'separate')
                 <p><strong>Separate map database.</strong> Back up and restore both databases together.</p>
             @elseif ($installationReport['map_storage'] === 'conflict')
-                <p><strong>Map tables exist in both databases.</strong> Inspect both copies before making changes.</p>
+                <p><strong>{{ \LibreNMS\Plugins\WeathermapNG\Support\MapStorage::CONFLICT }}</strong></p>
             @else
                 <p>Check map storage with <code>./lnms weathermapng:storage</code> from the LibreNMS directory.</p>
             @endif

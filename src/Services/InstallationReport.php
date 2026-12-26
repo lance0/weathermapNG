@@ -66,7 +66,7 @@ class InstallationReport
             // Keep the report usable during an interrupted move.
         }
         $check('map_storage', in_array($report['map_storage'], ['shared', 'separate'], true),
-            ($report['map_storage'] === 'conflict' ? 'Map tables exist in both databases. Inspect both copies before making changes. ' : '')
+            ($report['map_storage'] === 'conflict' ? MapStorage::CONFLICT . ' ' : '')
             . $rootCommand . './lnms weathermapng:storage');
         $tableRecovery = $report['map_storage'] === 'shared'
             ? 'Check table permissions and schema. For missing tables, as the LibreNMS user: cd ' . escapeshellarg($plugin) . ' && php database/setup.php'

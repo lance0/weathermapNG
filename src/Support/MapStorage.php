@@ -14,6 +14,7 @@ use DomainException;
 final class MapStorage
 {
     public const KEY = 'weathermapng.storage';
+    public const CONFLICT = 'Map tables exist in LibreNMS while storage points to a separate database. Inspect both databases before making changes.';
     public const TABLES = [
         'wmng_maps', 'wmng_nodes', 'wmng_links',
         'wmng_map_versions', 'wmng_map_favorites', 'wmng_map_templates',
@@ -105,16 +106,18 @@ final class MapStorage
     }
 
     /** Serialize setup and moves, including across Docker hosts on the same server. */
-    public static function lock(PDO $pdo): void
+    public static function lock(PDO $pdo, ?string $database = null): void
     {
-        $held = $pdo->query("SELECT GET_LOCK(CONCAT('wmng:', MD5(DATABASE())), 0)")->fetchColumn();
-        if ((int) $held !== 1) {
+        $query = $pdo->prepare("SELECT GET_LOCK(CONCAT('wmng:', MD5(LOWER(COALESCE(?, DATABASE())))), 0)");
+        $query->execute([$database]);
+        if ((int) $query->fetchColumn() !== 1) {
             throw new DomainException('Another map installer or database move is active. Retry when it finishes.');
         }
     }
 
-    public static function unlock(PDO $pdo): void
+    public static function unlock(PDO $pdo, ?string $database = null): void
     {
-        $pdo->query("SELECT RELEASE_LOCK(CONCAT('wmng:', MD5(DATABASE())))");
+        $query = $pdo->prepare("SELECT RELEASE_LOCK(CONCAT('wmng:', MD5(LOWER(COALESCE(?, DATABASE())))))");
+        $query->execute([$database]);
     }
 }

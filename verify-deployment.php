@@ -31,7 +31,7 @@ if (in_array('--json', $argv, true)) {
     echo match ($report['map_storage']) {
         'shared' => "Shared storage. Decline DROP TABLE fixes for wmng_* in validate.php. See docs/STORAGE.md for optional isolation.\n",
         'separate' => "Separate storage. Include both databases in backups.\n",
-        'conflict' => "Map tables exist in both databases. Inspect both copies before making changes.\n",
+        'conflict' => LibreNMS\Plugins\WeathermapNG\Support\MapStorage::CONFLICT . "\n",
         default => "Storage unknown. Run ./lnms weathermapng:storage from LibreNMS.\n",
     };
     foreach ($report['checks'] as $name => $check) {

@@ -46,7 +46,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
 Use a simple alphanumeric destination. The command accepts letters, digits,
 underscores and internal hyphens, up to 64 characters. Where database grants
 use wildcards, escape literal underscores (for example, `map\_data` for
-`map_data`). MySQL with [partial revokes](https://dev.mysql.com/doc/refman/8.4/en/partial-revokes.html)
+`map_data`). Use a single literal grant. Preflight rejects an unescaped
+underscore when wildcards are active, even alongside an escaped grant.
+MySQL with [partial revokes](https://dev.mysql.com/doc/refman/8.4/en/partial-revokes.html)
 enabled treats underscores literally. The account needs direct database-level
 grants on both databases for upgrades and rollback. Preflight excludes global,
 role-only and table-specific privileges. Stay on shared storage if the host
@@ -61,7 +63,7 @@ restricts grants.
 Check the names and counts. Pause map edits, imports, scheduled writers and
 deployments on all hosts. Drain in-flight requests and take a verified backup
 of both databases and the [runtime configuration](INSTALL.md#backup-and-recovery).
-The command serializes moves and setup on the same LibreNMS database. It
+The command locks both database names against concurrent moves and setup. It
 cannot stop requests already in progress. Applying a move requires a session
 with autocommit enabled and no open transaction.
 

@@ -59,23 +59,37 @@ if ($phase === 'legacy') {
     $db::table('plugins')->insert($duplicate);
     if ($db::table('plugins')->where('plugin_name','WeathermapNG')->count() < 2) { throw new RuntimeException('Duplicate control absent'); }
 }
-if (in_array($phase, ['autocommit-off', 'transaction', 'before-rename', 'after-rename'], true)) {
+if (in_array($phase, ['autocommit-off', 'transaction', 'target-locked', 'before-rename', 'after-rename'], true)) {
     $target = getenv('WMNG_TARGET');
     if (!str_starts_with($actual, 'wmng_upgrade_') || !str_starts_with($target, 'wmngisolated')) {
         throw new RuntimeException('Not scratch');
     }
     $pdo = $db::connection()->getPdo();
     $storage = LibreNMS\Plugins\WeathermapNG\Support\MapStorage::class;
-    if ($phase === 'autocommit-off' || $phase === 'transaction') {
+    if (in_array($phase, ['autocommit-off', 'transaction', 'target-locked'], true)) {
         $move = new LibreNMS\Plugins\WeathermapNG\Services\MapStorageMove($pdo);
         $storage::lock($pdo);
-        if ($phase === 'transaction') { $pdo->beginTransaction(); } else { $pdo->exec('SET autocommit=0'); }
+        $expected = 'autocommit';
+        if ($phase === 'target-locked') {
+            $config = $db::connection()->getConfig();
+            $config['database'] = $target;
+            config(['database.connections.competitor' => $config]);
+            $other = $db::connection('competitor')->getPdo();
+            if ($other->query('SELECT DATABASE()')->fetchColumn() !== $target) { throw new RuntimeException('Wrong competing database'); }
+            $storage::lock($other);
+            $expected = 'Another map installer';
+        } elseif ($phase === 'transaction') {
+            $pdo->beginTransaction();
+        } else {
+            $pdo->exec('SET autocommit=0');
+        }
         try {
             $move->run($target, false, true, static function () {});
             throw new RuntimeException('Unsafe session accepted');
         } catch (DomainException $e) {
-            if (!str_contains($e->getMessage(), 'autocommit')) { throw $e; }
+            if (!str_contains($e->getMessage(), $expected)) { throw $e; }
         }
+        if ($storage::record($pdo) !== null) { throw new RuntimeException('Rejected move left a routing record'); }
         exit;
     }
     $before = $phase === 'before-rename';
@@ -198,11 +212,17 @@ if storage --to="$target" --apply; then echo 'FAIL: missing grants accepted'; ex
 sql "GRANT $grants ON $target.* TO 'librenms'@'%'; CREATE TABLE $target.occupied (id INT);"
 if storage --to="$target" --apply; then echo 'FAIL: occupied destination accepted'; exit 1; fi
 sql "DROP TABLE $target.occupied;"
+# A wildcard grant alongside a literal grant must not contribute privileges.
+sql "GRANT UPDATE ON \`$scratch\`.* TO 'librenms'@'%';"
+if storage --to="$target" > "$work/wildcard.log"; then echo 'FAIL: ambiguous grants accepted'; exit 1; fi
+grep -q 'Wildcard grant' "$work/wildcard.log"
+sql "REVOKE UPDATE ON \`$scratch\`.* FROM 'librenms'@'%';"
 storage --to="$target"
 runtime "$scratch" full > "$work/preview.json"
 cmp "$work/backup-before.json" "$work/preview.json"
 runtime "$scratch" autocommit-off
 runtime "$scratch" transaction
+runtime "$scratch" target-locked
 
 # A metadata lock timeout leaves a pending record with every table still at the source.
 runtime "$scratch" before-rename
@@ -236,6 +256,9 @@ if grep -q 'wmng_' "$work/validate.log"; then echo 'FAIL: map tables appear in L
 runtime "$scratch" after-rename
 if setup; then echo 'FAIL: setup ignored an interrupted move'; exit 1; fi
 storage --to="$target" --apply
+sql "REVOKE SELECT ON $target.* FROM 'librenms'@'%';"
+if setup; then echo 'FAIL: setup accepted visible but unreadable map tables'; exit 1; fi
+sql "GRANT SELECT ON $target.* TO 'librenms'@'%';"
 sql "REVOKE ALL ON $target.* FROM 'librenms'@'%';"
 if setup; then echo 'FAIL: setup silently fell back to shared tables'; exit 1; fi
 sql "GRANT $grants ON $target.* TO 'librenms'@'%';"
