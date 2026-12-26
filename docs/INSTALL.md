@@ -2,7 +2,7 @@
 
 Canonical guide for installing, upgrading, configuring, diagnosing, and
 recovering WeathermapNG, a LibreNMS v2 Composer-discovered plugin served at
-`/plugin/WeathermapNG`. The current tagged release is v1.17.1; `main` contains
+`/plugin/WeathermapNG`. The current tagged release is v1.18.0; `main` contains
 unreleased changes after it.
 
 ## Choose a path
@@ -50,7 +50,7 @@ Open a shell as the LibreNMS user, with that user's normal home:
 sudo -u librenms -H bash
 export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins"
-git clone --branch v1.17.1 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.18.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 ./quick-install.sh
 php verify-deployment.php --json
@@ -124,7 +124,7 @@ devices and ports in the editor. Canceling creates no data. **Browse Templates**
 From a host checkout of the selected release:
 
 ```bash
-git clone --branch v1.17.1 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
+git clone --branch v1.18.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
 # Match ownership to PUID/PGID in the Compose file (defaults: 1000:1000).
 sudo chown -R 1000:1000 .
@@ -243,8 +243,8 @@ export LIBRENMS_PATH=/opt/librenms
 cd "$LIBRENMS_PATH/html/plugins/WeathermapNG"
 git diff --quiet
 git diff --cached --quiet
-git fetch origin tag v1.17.1
-git checkout --detach v1.17.1
+git fetch origin tag v1.18.0
+git checkout --detach v1.18.0
 ./deploy.sh
 exit
 ```
@@ -261,7 +261,7 @@ or older source over a running deployment.
 For Docker, select the desired tag in the host checkout, then recreate only the
 app with the same Compose project, volumes, source/hook mounts, and image. If a
 v1.17.0 app fails to start on a current LibreNMS image with `LibreNMS plugins
-table unavailable`, select v1.17.1 before recreating; the database and `/data`
+table unavailable`, select v1.18.0 before recreating; the database and `/data`
 volumes are preserved.
 
 ```bash
@@ -347,7 +347,7 @@ Check `versions`, the `[path]` directory on the `dist` line and the
 
 - **Only 1.16.0 appears at the expected path.** [Back up](#backup-and-recovery)
   and follow the [upgrade steps](#updating) for Git, archive or Docker installs.
-  Both v1.17.0 and v1.17.1 allow `^7.0 || ^8.1`. You can keep Symfony 8.2.0
+  Versions v1.17.0 through v1.18.0 allow `^7.0 || ^8.1`. You can keep Symfony 8.2.0
   without deleting LibreNMS's `composer.lock`.
 - **The path is wrong or Composer cannot find the package.** Check the runtime
   user's Composer home and [repository registration](#registration-contract)

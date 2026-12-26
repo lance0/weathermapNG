@@ -46,7 +46,15 @@ async function checkExports(page, id, editor) {
     }
     await open();
     await choose('format', 'svg');
+    const warning = dialog.locator('.wmng-export-warning');
+    assert.equal(await warning.isVisible(), false, 'full map SVG needs no crop warning');
     await choose('area', 'view');
+    assert.equal(await warning.isVisible(), true);
+    assert.match(await warning.innerText(), /off-screen nodes and labels/);
+    await choose('format', 'png');
+    assert.equal(await warning.isVisible(), false, 'viewport PNG omits off-screen content');
+    await choose('format', 'svg');
+    assert.equal(await warning.isVisible(), true);
     const svg = readFileSync(await download('svg'), 'utf8');
     assert.match(svg, /<g id="links">\s*<path/);
     if (editor) {
@@ -57,6 +65,7 @@ async function checkExports(page, id, editor) {
 
     await open();
     await choose('area', 'full');
+    assert.equal(await warning.isVisible(), false);
     await choose('format', 'png');
     const factor = editor ? 2 : 4;
     await choose('resolution', String(factor));

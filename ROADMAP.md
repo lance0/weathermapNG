@@ -2,10 +2,8 @@
 
 Where WeathermapNG is going, what already ships, and what remains open.
 
-Current release: **v1.17.1**. Last reviewed v1.17.1 (2026-12-07) against the
-LibreNMS plugin architecture, the network weathermap landscape, the LibreNMS API
-surface (LLDP/CDP, health, alerts, RRD), and a codebase audit. Changes after the
-tag are listed under [Unreleased](CHANGELOG.md#unreleased) in the changelog.
+Current release: **v1.18.0**. Last reviewed v1.18.0 (2026-12-26).
+Changes after the tag are listed under [Unreleased](CHANGELOG.md#unreleased).
 
 ## Contents
 
@@ -14,11 +12,11 @@ tag are listed under [Unreleased](CHANGELOG.md#unreleased) in the changelog.
 | [Current status](#current-status) | Shipped feature set, plus unreleased work on `main` |
 | [Roadmap principles](#roadmap-principles) | How work is prioritized |
 | [Open work](#open-work) | Future and long-term items; all unshipped |
-| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.17.1 |
+| [Completed by version](#completed-by-version) | Shipped history from v1.1.x to v1.18.0 |
 | [Contributing](#contributing) | Where help is useful |
 | [Feedback](#feedback) | Where to file ideas |
 
-## Current Status: v1.17.1 (Stable) <a id="current-status"></a>
+## Current Status: v1.18.0 (Stable) <a id="current-status"></a>
 
 Stable. The core install, editor, rendering, and map-management workflows are in
 place, with the hardening and operator features below.
@@ -53,13 +51,13 @@ Shipped:
 - Per-node style overrides (fill, label color, shape, size) with one-undo bulk
   apply, plus Ctrl/Cmd+A and bulk delete
 - Per-user map favorites with an index star toggle and filter
-- Static SVG export of the embed view
+- PNG, SVG and print-to-PDF exports in the editor and embed view
+- LibreNMS ping latency and packet loss on nodes and in link tooltips
 - Screenshot comparison in CI at 480×800, 768×1024, and 1920×1080
 - Particle budget tiers above 150 and 300 links (1500-particle cap) and
   secondary-label hiding below 0.6 zoom
 
-The next phase focuses on saved views, historical playback, scheduled reports,
-and the remaining export formats.
+The next phase focuses on historical playback, saved views and scheduled reports.
 
 ## Roadmap principles
 
@@ -89,13 +87,9 @@ Everything in this section is unshipped. Items move to
   implemented.
 - [ ] **Historical playback** — timeline scrubber, play/pause controls, and
   speed adjustment, using the existing `RRDTool` time-range reads.
-- [x] **Map exports** — editor and embed support 2x/4x PNG, SVG and tiled
-  print-to-PDF for the full map or current viewport.
 - [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
 - [ ] **Scheduled reports** — daily/weekly snapshots, email delivery, and
   PDF/PNG generation for NOC walls, extending `bin/map-poller.php`.
-- [x] **Device ping metrics** — poller-to-device latency and packet loss on
-  nodes, with both endpoints in link tooltips.
 - [ ] **Direct path metrics and custom OIDs** — require a known measurement
   source for each path and reuse existing LibreNMS collection.
 
@@ -142,6 +136,15 @@ These ideas are parked until the core product feels polished and maintainable.
 Shipped work, newest first. Summaries for v1.13.0 and later condense
 [CHANGELOG.md](CHANGELOG.md); earlier sections keep the detail recorded when the
 work landed.
+
+### v1.18.0
+
+- [x] **Map exports** from the editor and embed view for the full map or
+  current viewport, with 1×/2×/4× PNG, SVG and tiled print-to-PDF.
+- [x] **Device ping metrics** from LibreNMS, with poller-to-device latency
+  and packet loss on nodes and both endpoints in link tooltips.
+- [x] **Live port traffic** reads the correct device and keeps each RRD
+  counter's latest numeric value through partial polls.
 
 ### v1.17.1
 
