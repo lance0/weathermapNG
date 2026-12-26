@@ -15,7 +15,12 @@ restore="wmng_restore_$(date +%s)_${RANDOM}"
 restore_created=false
 target="wmngisolated$(date +%s)${RANDOM}"
 target_created=false
+wildcard_granted=false
 cleanup() {
+    # Dropping the database does not remove the separate wildcard grant.
+    if "$wildcard_granted"; then
+        docker exec "$db_container" mariadb -uroot -e "REVOKE UPDATE ON \`$scratch\`.* FROM 'librenms'@'%';" || true
+    fi
     for database in "$scratch" "$restore" "$target"; do
         if { [ "$database" = "$scratch" ] && "$created"; } || { [ "$database" = "$restore" ] && "$restore_created"; } || { [ "$database" = "$target" ] && "$target_created"; }; then
             docker exec "$db_container" mariadb -uroot -e "REVOKE ALL ON \`${database//_/\\_}\`.* FROM 'librenms'@'%';" || true
@@ -214,9 +219,11 @@ if storage --to="$target" --apply; then echo 'FAIL: occupied destination accepte
 sql "DROP TABLE $target.occupied;"
 # A wildcard grant alongside a literal grant must not contribute privileges.
 sql "GRANT UPDATE ON \`$scratch\`.* TO 'librenms'@'%';"
+wildcard_granted=true
 if storage --to="$target" > "$work/wildcard.log"; then echo 'FAIL: ambiguous grants accepted'; exit 1; fi
 grep -q 'Wildcard grant' "$work/wildcard.log"
 sql "REVOKE UPDATE ON \`$scratch\`.* FROM 'librenms'@'%';"
+wildcard_granted=false
 storage --to="$target"
 runtime "$scratch" full > "$work/preview.json"
 cmp "$work/backup-before.json" "$work/preview.json"
