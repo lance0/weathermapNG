@@ -224,6 +224,20 @@ LibreNMS session access; see [embedding](EMBED.md) for external viewers.
 
 ## Updating
 
+Run `./bin/check-update.php` from the plugin directory to compare this copy
+with the latest stable GitHub release. It shows the release notes link and,
+when a newer version is available, next steps for your source and Docker.
+The check reads local metadata and makes one public HTTPS request to
+`api.github.com` using PHP. It needs no credentials, never runs automatically
+and makes no changes. It checks version numbers only. A match does not verify
+local edits, the deployed code or the running web process.
+
+Exit status is 0 for a successful comparison, 1 for an unavailable result and
+2 for invalid arguments. If the script is missing on an older release or PHP
+cannot reach GitHub, review the
+[latest release](https://github.com/lance0/weathermapNG/releases/latest)
+and follow the steps below.
+
 Back up first as described below. A LibreNMS update and a plugin upgrade are
 separate operations:
 
