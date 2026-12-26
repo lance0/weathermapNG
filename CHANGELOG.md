@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-26
+
+### Upgrade notes
+
+No manual migration or configuration change is required. If you applied local
+RRD fixes from #92, back them up and review them before upgrading. The installer
+requires a clean tracked checkout.
+
+### Added
+
+- Export the full map or current viewport from the editor or embed view as a
+  1×, 2× or 4× PNG, an SVG, or a single-page or tiled print layout you can
+  save as PDF (#94). The dialog warns that viewport SVGs retain off-screen
+  nodes and labels. Choose PNG to share only the visible area.
+- See LibreNMS ping latency and packet loss on nodes and compare both endpoints
+  in link tooltips (#95). Each reading measures the path from the poller to
+  the device. Stale readings disappear after 15 minutes by default. Set
+  `weathermapng.ping_max_age` to 0 to disable ping lookups.
+
 ### Fixed
 
 - Restore live port traffic when LibreNMS returns Eloquent models or preloads

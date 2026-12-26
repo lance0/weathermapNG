@@ -122,6 +122,7 @@
                     <option value="3">3 × 3 tiles</option>
                 </select></label>
                 <p>Static map with labels. Excludes animations, background images and interface controls.</p>
+                <p class="wmng-export-warning" role="status"></p>
                 <output aria-live="polite"></output>
                 <footer><button type="button">Cancel</button><button type="submit">Download</button></footer>
             </form>`;
@@ -130,6 +131,7 @@
         const form = dialog.querySelector('form');
         const { format, area, resolution, pages } = form.elements;
         const status = form.querySelector('output');
+        const warning = form.querySelector('.wmng-export-warning');
         const submit = form.querySelector('[type=submit]');
         const cancel = form.querySelector('[type=button]');
         let data;
@@ -154,6 +156,9 @@
             const print = format.value === 'pdf';
             resolution.parentElement.hidden = !raster;
             pages.parentElement.hidden = !print;
+            warning.textContent = format.value === 'svg' && area.value === 'view'
+                ? 'This SVG still contains off-screen nodes and labels. Choose PNG to share only the visible area.'
+                : '';
             submit.textContent = print ? 'Open print preview' : 'Download';
             submit.disabled = true;
             try {
