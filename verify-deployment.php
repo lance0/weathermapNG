@@ -27,6 +27,11 @@ if (in_array('--json', $argv, true)) {
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 } else {
     echo "WeathermapNG installation report\n";
+    echo match ($report['map_storage']) {
+        'shared' => "Shared storage. Decline DROP TABLE fixes for wmng_* in validate.php. See docs/STORAGE.md for optional isolation.\n",
+        'separate' => "Separate storage. Include both databases in backups.\n",
+        default => "Storage unknown. Run ./lnms weathermapng:storage from LibreNMS.\n",
+    };
     foreach ($report['checks'] as $name => $check) {
         echo ($check['ok'] ? 'PASS ' : 'FAIL ') . $name . ($check['recovery'] ? ': ' . $check['recovery'] : '') . "\n";
     }

@@ -6,7 +6,7 @@ use LibreNMS\Plugins\WeathermapNG\Models\Map;
 use LibreNMS\Plugins\WeathermapNG\Models\Node;
 use LibreNMS\Plugins\WeathermapNG\Models\Link;
 use LibreNMS\Plugins\WeathermapNG\Services\RrdDataService;
-use Illuminate\Support\Facades\Schema;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
@@ -60,7 +60,7 @@ class MapService
         $options = $this->mergeMapOptions($map->options ?? [], $incomingOptions);
 
         $update = ['options' => $options];
-        if (array_key_exists('title', $data) && Schema::hasColumn('wmng_maps', 'title')) {
+        if (array_key_exists('title', $data) && MapStorage::hasColumn('wmng_maps', 'title')) {
             $update['title'] = $data['title'] ?? $map->title;
         }
 
@@ -124,10 +124,10 @@ class MapService
         if (!empty($data['options'])) {
             $updates['options'] = $this->mergeMapOptions($map->options ?? [], $data['options']);
         }
-        if (array_key_exists('title', $data) && is_string($data['title']) && trim($data['title']) !== '' && Schema::hasColumn('wmng_maps', 'title')) {
+        if (array_key_exists('title', $data) && is_string($data['title']) && trim($data['title']) !== '' && MapStorage::hasColumn('wmng_maps', 'title')) {
             $updates['title'] = $data['title'];
         }
-        if (array_key_exists('name', $data) && is_string($data['name']) && trim($data['name']) !== '' && Schema::hasColumn('wmng_maps', 'name')) {
+        if (array_key_exists('name', $data) && is_string($data['name']) && trim($data['name']) !== '' && MapStorage::hasColumn('wmng_maps', 'name')) {
             $updates['name'] = $data['name'];
         }
 
@@ -337,12 +337,12 @@ class MapService
         // Reference id sets, fetched once with a handful of aggregate queries.
         $deviceSet = array_flip($this->devicesTable()->pluck('device_id')->all());
         $portSet = array_flip($this->portsTable()->whereNotNull('port_id')->pluck('port_id')->all());
-        $nodeSet = array_flip(DB::table('wmng_nodes')->pluck('id')->all());
-        $mapSet = array_flip(DB::table('wmng_maps')->pluck('id')->all());
+        $nodeSet = array_flip(DB::table(MapStorage::table('wmng_nodes'))->pluck('id')->all());
+        $mapSet = array_flip(DB::table(MapStorage::table('wmng_maps'))->pluck('id')->all());
 
-        $maps = DB::table('wmng_maps')->orderBy('id')->get(['id', 'name', 'title']);
-        $nodes = DB::table('wmng_nodes')->get(['id', 'map_id', 'device_id']);
-        $links = DB::table('wmng_links')->get(['id', 'map_id', 'src_node_id', 'dst_node_id', 'port_id_a', 'port_id_b']);
+        $maps = DB::table(MapStorage::table('wmng_maps'))->orderBy('id')->get(['id', 'name', 'title']);
+        $nodes = DB::table(MapStorage::table('wmng_nodes'))->get(['id', 'map_id', 'device_id']);
+        $links = DB::table(MapStorage::table('wmng_links'))->get(['id', 'map_id', 'src_node_id', 'dst_node_id', 'port_id_a', 'port_id_b']);
 
         // Prime the RRD resolver's port cache in bulk so per-link existence
         // checks below do not issue one query per port.

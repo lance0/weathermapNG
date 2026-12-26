@@ -3,6 +3,7 @@
 namespace LibreNMS\Plugins\WeathermapNG\Http\Controllers;
 
 use LibreNMS\Plugins\WeathermapNG\Models\Map;
+use LibreNMS\Plugins\WeathermapNG\Models\Node;
 use LibreNMS\Plugins\WeathermapNG\Models\Link;
 use LibreNMS\Plugins\WeathermapNG\Services\LinkService;
 use LibreNMS\Plugins\WeathermapNG\AdminCheck;
@@ -24,8 +25,8 @@ class MapLinkController
         $this->requireAdmin();
         $validated = $request->validate([
             'links' => 'required|array',
-            'links.*.src_node_id' => 'required|integer|exists:wmng_nodes,id',
-            'links.*.dst_node_id' => 'required|integer|exists:wmng_nodes,id',
+            'links.*.src_node_id' => 'required|integer|exists:' . Node::class . ',id',
+            'links.*.dst_node_id' => 'required|integer|exists:' . Node::class . ',id',
             'links.*.port_id_a' => 'nullable|integer',
             'links.*.port_id_b' => 'nullable|integer',
             'links.*.bandwidth_bps' => 'nullable|integer',
@@ -40,8 +41,8 @@ class MapLinkController
     {
         $this->requireAdmin();
         $data = $request->validate([
-            'src_node_id' => 'required|integer|exists:wmng_nodes,id',
-            'dst_node_id' => 'required|integer|exists:wmng_nodes,id',
+            'src_node_id' => 'required|integer|exists:' . Node::class . ',id',
+            'dst_node_id' => 'required|integer|exists:' . Node::class . ',id',
             'port_id_a' => 'nullable|integer',
             'port_id_b' => 'nullable|integer',
             'bandwidth_bps' => 'nullable|integer',

@@ -2,10 +2,9 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class MapVersion extends Model
+class MapVersion extends MapStorageModel
 {
     protected $table = 'wmng_map_versions';
 

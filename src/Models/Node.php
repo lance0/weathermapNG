@@ -2,10 +2,9 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-class Node extends Model
+class Node extends MapStorageModel
 {
     protected $table = 'wmng_nodes';
     protected $fillable = ['map_id', 'label', 'x', 'y', 'device_id', 'meta'];

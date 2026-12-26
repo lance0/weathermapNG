@@ -7,13 +7,15 @@
  * tools and older install paths that include index.php directly.
  */
 
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
+
 // Get the LibreNMS app instance if available
 $app = app();
 
 // Check if we have database access
 function weathermapng_db_ready() {
     try {
-        return \Illuminate\Support\Facades\Schema::hasTable('wmng_maps');
+        return MapStorage::hasTable('wmng_maps');
     } catch (\Exception $e) {
         return false;
     }
@@ -27,7 +29,7 @@ function weathermapng_get_maps() {
 
     try {
         // Schema: name/title/options/timestamps — width/height live in options JSON.
-        return \Illuminate\Support\Facades\DB::table('wmng_maps')
+        return \Illuminate\Support\Facades\DB::table(MapStorage::table('wmng_maps'))
             ->select('id', 'name', 'title', 'options', 'updated_at')
             ->orderBy('name')
             ->get();

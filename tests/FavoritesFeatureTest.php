@@ -168,7 +168,7 @@ class FavoritesFeatureTest extends TestCase
     public function testSetupCreatesFavoritesTableIdempotently(): void
     {
         $setup = file_get_contents(__DIR__ . '/../database/setup.php');
-        $this->assertStringContainsString("if (!Schema::hasTable('wmng_map_favorites'))", $setup);
+        $this->assertStringContainsString("if (!\$isolated && !Schema::hasTable('wmng_map_favorites'))", $setup);
         $this->assertStringContainsString("Schema::create('wmng_map_favorites'", $setup);
         $this->assertStringContainsString("\$t->unique(['user_id', 'map_id']);", $setup);
         $this->assertStringContainsString("onDelete('cascade')", $setup);

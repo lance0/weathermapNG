@@ -324,6 +324,8 @@ every map, template, saved version and favorite. Its `utf8mb4_bin`
 collation warnings for JSON columns `wmng_map_templates.config`, `wmng_nodes.meta`,
 `wmng_maps.options`, and `wmng_links.style` are expected MySQL/MariaDB JSON behavior.
 Do not change JSON column collations merely to silence those warnings.
+For clean validation, [preview a move to a separate map database](STORAGE.md).
+Shared storage remains the default.
 
 ### Composer sees an old plugin version
 
@@ -356,6 +358,9 @@ Check `versions`, the `[path]` directory on the `dist` line and the
 After upgrading, repeat the command to confirm the selected version and path.
 
 ## Backup and recovery
+
+**Using separate map storage?** Follow the [paired backup and restore procedure](STORAGE.md#back-up-and-restore-a-pair)
+for the database steps. The single-database examples below cover shared storage only.
 
 **`bin/backup.php` is retired. Every invocation exits nonzero without bootstrapping
 or writing.** Its old JSON format omitted templates, saved versions, and plugin

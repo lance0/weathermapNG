@@ -13,9 +13,11 @@ mkdir -p "$logs"
 created=false
 restore="wmng_restore_$(date +%s)_${RANDOM}"
 restore_created=false
+target="wmngisolated$(date +%s)${RANDOM}"
+target_created=false
 cleanup() {
-    for database in "$scratch" "$restore"; do
-        if { [ "$database" = "$scratch" ] && "$created"; } || { [ "$database" = "$restore" ] && "$restore_created"; }; then
+    for database in "$scratch" "$restore" "$target"; do
+        if { [ "$database" = "$scratch" ] && "$created"; } || { [ "$database" = "$restore" ] && "$restore_created"; } || { [ "$database" = "$target" ] && "$target_created"; }; then
             docker exec "$db_container" mariadb -uroot -e "REVOKE ALL ON \`$database\`.* FROM 'librenms'@'%';" || true
             docker exec "$db_container" mariadb -uroot -e "DROP DATABASE \`$database\`;" || true
         fi
@@ -56,6 +58,18 @@ if ($phase === 'legacy') {
     $duplicate['version'] = 1;
     $db::table('plugins')->insert($duplicate);
     if ($db::table('plugins')->where('plugin_name','WeathermapNG')->count() < 2) { throw new RuntimeException('Duplicate control absent'); }
+}
+if ($phase === 'interrupt') {
+    if (!str_starts_with($actual, 'wmng_upgrade_')) { throw new RuntimeException('Not scratch'); }
+    $storage = LibreNMS\Plugins\WeathermapNG\Support\MapStorage::class;
+    $record = $storage::record($db::connection()->getPdo());
+    if (!$record || !str_starts_with($record['target'], 'wmngisolated')) { throw new RuntimeException('Wrong target'); }
+    foreach ($storage::TABLES as $table) {
+        if ($schema::hasTable($table)) { throw new RuntimeException('Unexpected shared table'); }
+        $record['pending'][$table] = $db::table($storage::table($table))->count();
+    }
+    $db::table('config')->where('config_name', $storage::KEY)->update(['config_value'=>json_encode($record, JSON_THROW_ON_ERROR)]);
+    exit;
 }
 if ($phase === 'break') {
     if (!str_starts_with($actual, 'wmng_upgrade_')) { throw new RuntimeException('Not scratch'); }
@@ -149,6 +163,46 @@ tar -czf "$work/config.tgz" -C "$work/config-source" .
 tar -xzf "$work/config.tgz" -C "$work/config-restored"
 diff -r "$work/config-source" "$work/config-restored"
 echo 'PASS: full populated database restore and private runtime configuration archive roundtrip'
+
+# Qualify the real CLI against the verified scratch clone, never the primary.
+storage() {
+    docker exec -u librenms -w "$root" -e DB_DATABASE="$scratch" "$app_container" ./lnms weathermapng:storage "$@"
+}
+sql() { docker exec "$db_container" mariadb -uroot -N -e "$1"; }
+grants="SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES"
+[[ "$(runtime "$scratch" identity)" == "$scratch" ]]
+sql "CREATE DATABASE $target;"
+target_created=true
+sql "GRANT SELECT ON $target.* TO 'librenms'@'%';"
+if storage --to="$target" --apply; then echo 'FAIL: missing grants accepted'; exit 1; fi
+sql "GRANT $grants ON $target.* TO 'librenms'@'%'; CREATE TABLE $target.occupied (id INT);"
+if storage --to="$target" --apply; then echo 'FAIL: occupied destination accepted'; exit 1; fi
+sql "DROP TABLE $target.occupied;"
+storage --to="$target"
+runtime "$scratch" full > "$work/preview.json"
+cmp "$work/backup-before.json" "$work/preview.json"
+storage --to="$target" --apply
+storage
+setup
+for suite in favorites version; do
+    docker exec -u librenms -e DB_DATABASE="$scratch" "$app_container" php "$plugin/tests/integration_${suite}_test.php"
+done
+docker exec -u librenms -w "$root" -e DB_DATABASE="$scratch" "$app_container" php validate.php -m database -g > "$work/validate.log"
+if grep -q 'wmng_' "$work/validate.log"; then echo 'FAIL: map tables appear in LibreNMS validation'; exit 1; fi
+
+# Simulate a crash after the rename, before the final routing record write.
+runtime "$scratch" interrupt
+if setup; then echo 'FAIL: setup ignored an interrupted move'; exit 1; fi
+storage --to="$target" --apply
+sql "REVOKE ALL ON $target.* FROM 'librenms'@'%';"
+if setup; then echo 'FAIL: setup silently fell back to shared tables'; exit 1; fi
+sql "GRANT $grants ON $target.* TO 'librenms'@'%';"
+storage --rollback
+storage --rollback --apply
+runtime "$scratch" full > "$work/rollback.json"
+cmp "$work/backup-before.json" "$work/rollback.json"
+fixture "$scratch" recovery-check < "$work/recovery-state.json"
+echo 'PASS: storage preflight, isolation, validation, interrupted move recovery and lossless rollback'
 
 runtime "$scratch" break
 if setup > "$work/failure.log" 2>&1; then

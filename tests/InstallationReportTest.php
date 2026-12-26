@@ -20,6 +20,7 @@ class InstallationReportTest extends TestCase
             'nodes' => ['id','map_id','label','x','y','device_id','meta','created_at','updated_at'],
             'links' => ['id','map_id','src_node_id','dst_node_id','port_id_a','port_id_b','bandwidth_bps','style','created_at','updated_at'],
             'map_templates' => ['id','name','title','description','width','height','config','icon','category','is_built_in','created_at','updated_at'],
+            'map_favorites' => ['id','user_id','map_id','created_at','updated_at'],
             'map_versions' => ['id','map_id','name','description','config_snapshot','created_by','created_at'],
         ];
         foreach ($columns as $table => $fields) {
@@ -53,7 +54,7 @@ class InstallationReportTest extends TestCase
         try {
             $this->assertTrue(InstallationReport::collect($app, $dir, $dir)['ok'], 'complete empty schema is healthy');
             foreach (['maps' => 'title', 'nodes' => 'meta', 'links' => 'src_node_id',
-                'map_templates' => 'config', 'map_versions' => 'config_snapshot'] as $table => $column) {
+                'map_templates' => 'config', 'map_versions' => 'config_snapshot', 'map_favorites' => 'user_id'] as $table => $column) {
                 $connection->statement('ALTER TABLE wmng_'.$table.' DROP COLUMN "'.$column.'"');
                 $report = InstallationReport::collect($app, $dir, $dir);
                 $this->assertFalse($report['ok'], 'missing runtime column in '.$table.' fails installation health');

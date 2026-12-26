@@ -101,11 +101,11 @@ async function checkExports(page, id, editor) {
         $map = LibreNMS\\Plugins\\WeathermapNG\\Models\\Map::create(['name' => 'wmng-browser-' . $tag]);
         $child = app(LibreNMS\\Plugins\\WeathermapNG\\Services\\MapService::class)->createMap(['name' => 'wmng-browser-' . $tag . '-child', 'width' => 1013, 'height' => 619]);
         $child->update(['parent_map_id' => $map->id]);
-        Illuminate\\Support\\Facades\\DB::table('wmng_maps')->where('id', $child->id)->update(['width' => 1173, 'height' => 641]);
+        Illuminate\\Support\\Facades\\DB::table(LibreNMS\\Plugins\\WeathermapNG\\Support\\MapStorage::table('wmng_maps'))->where('id', $child->id)->update(['width' => 1173, 'height' => 641]);
         $legacy = LibreNMS\\Plugins\\WeathermapNG\\Models\\Map::forceCreate(['name' => 'wmng-browser-' . $tag . '-legacy', 'width' => 1173, 'height' => 641, 'options' => ['background' => '#ffffff']]);
         $a = LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $legacy->id, 'label' => 'Legacy A', 'x' => 100, 'y' => 150]);
         $b = LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $legacy->id, 'label' => 'Legacy B', 'x' => 200, 'y' => 150]);
-        Illuminate\\Support\\Facades\\DB::table('wmng_links')->insert(['map_id' => $legacy->id, 'src_node_id' => $a->id, 'dst_node_id' => $b->id, 'bandwidth_bps' => 123456]);
+        Illuminate\\Support\\Facades\\DB::table(LibreNMS\\Plugins\\WeathermapNG\\Support\\MapStorage::table('wmng_links'))->insert(['map_id' => $legacy->id, 'src_node_id' => $a->id, 'dst_node_id' => $b->id, 'bandwidth_bps' => 123456]);
         LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $map->id, 'label' => 'Browser fixture', 'x' => 100, 'y' => 100, 'meta' => ['sub_map_id' => $child->id]]);
         LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $child->id, 'label' => 'Child fixture', 'x' => 100, 'y' => 100]);
         $devices = [];

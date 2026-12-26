@@ -85,6 +85,7 @@ administrator, except toggling your own favorite.
 | Task | Guide |
 |------|-------|
 | Install, upgrade, or recover | [Installation](docs/INSTALL.md) · [Updating](#updating) |
+| LibreNMS offers to drop `wmng_*` tables | Answer **n**. See [optional separate storage](docs/STORAGE.md). |
 | Embed a map or run a NOC wall | [Embed viewer](docs/EMBED.md) |
 | Call a route from a script | [API reference](docs/API.md) |
 | Check production readiness | [Deployment](docs/DEPLOYMENT.md) · [Diagnostics](docs/INSTALL.md#diagnostics-and-targeted-recovery) |

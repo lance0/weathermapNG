@@ -10,6 +10,7 @@ use LibreNMS\Plugins\WeathermapNG\Services\WebhookDispatcher;
 use LibreNMS\Plugins\WeathermapNG\Services\RrdDataService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 
 class HealthController
 {
@@ -75,8 +76,8 @@ class HealthController
 
         $stats = [
             'maps' => Map::count(),
-            'nodes' => \DB::table('wmng_nodes')->count(),
-            'links' => \DB::table('wmng_links')->count(),
+            'nodes' => \DB::table(MapStorage::table('wmng_nodes'))->count(),
+            'links' => \DB::table(MapStorage::table('wmng_links'))->count(),
             'last_updated' => Map::max('updated_at'),
             'database_size' => $this->getDatabaseSize(),
             'cache_info' => $this->getCacheInfo()
@@ -88,16 +89,16 @@ class HealthController
     private function getDatabaseSize(): string
     {
         try {
-            $tables = ['wmng_maps', 'wmng_nodes', 'wmng_links'];
+            $tables = MapStorage::TABLES;
             $totalSize = 0;
 
             foreach ($tables as $table) {
                 $size = \DB::select("
                     SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) as size_mb
                     FROM information_schema.tables
-                    WHERE table_schema = DATABASE()
+                    WHERE table_schema = COALESCE(?, DATABASE())
                     AND table_name = ?
-                ", [$table]);
+                ", [MapStorage::database(), $table]);
 
                 if (!empty($size)) {
                     $totalSize += $size[0]->size_mb ?? 0;
@@ -285,8 +286,8 @@ class HealthController
         // Database metrics
         try {
             $mapCount = Map::count();
-            $nodeCount = DB::table('wmng_nodes')->count();
-            $linkCount = DB::table('wmng_links')->count();
+            $nodeCount = DB::table(MapStorage::table('wmng_nodes'))->count();
+            $linkCount = DB::table(MapStorage::table('wmng_links'))->count();
 
             $metrics[] = "# HELP weathermapng_maps_total Total number of maps";
             $metrics[] = "# TYPE weathermapng_maps_total gauge";

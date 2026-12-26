@@ -8,6 +8,8 @@
  * Usage: php database/setup.php
  */
 
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
+
 $libreNMSPath = getenv('LIBRENMS_PATH') ?: '/opt/librenms';
 if (!is_file($libreNMSPath . '/vendor/autoload.php') || !is_file($libreNMSPath . '/bootstrap/app.php')) {
     fwrite(STDERR, "Error: Selected LibreNMS bootstrap unavailable; set LIBRENMS_PATH.\n");
@@ -268,7 +270,7 @@ function seedBuiltInTemplates(): void
     foreach ($templates as $template) {
         $template['created_at'] = date('Y-m-d H:i:s');
         $template['updated_at'] = date('Y-m-d H:i:s');
-        \Illuminate\Support\Facades\DB::table('wmng_map_templates')->insert($template);
+        \Illuminate\Support\Facades\DB::table(MapStorage::table('wmng_map_templates'))->insert($template);
     }
     echo "  ↳ Seeded " . count($templates) . " built-in templates\n";
 }
@@ -328,10 +330,22 @@ try {
 
     // Check if Schema facade is available
     if (Schema::getFacadeRoot() !== null) {
-        echo "Creating database tables...\n\n";
+        $pdo = Illuminate\Support\Facades\DB::connection()->getPdo();
+        MapStorage::lock($pdo);
+        // A separate store is adopted only by the CLI after a complete move.
+        // Never seed a second, empty set on lost grants or interrupted upgrades.
+        $isolated = MapStorage::database() !== null;
+        if ($isolated) {
+            foreach (MapStorage::TABLES as $table) {
+                if (Schema::hasTable($table) || !MapStorage::hasTable($table)) {
+                    throw new DomainException('Ambiguous or incomplete map storage. Run ./lnms weathermapng:storage and check grants.');
+                }
+            }
+        }
+        echo "Checking database tables...\n\n";
 
         // Create maps table
-        if (!Schema::hasTable('wmng_maps')) {
+        if (!$isolated && !Schema::hasTable('wmng_maps')) {
             Schema::create('wmng_maps', function (Blueprint $t) {
                 $t->id();
                 $t->string('name')->unique();
@@ -348,7 +362,7 @@ try {
         }
 
         // Create nodes table
-        if (!Schema::hasTable('wmng_nodes')) {
+        if (!$isolated && !Schema::hasTable('wmng_nodes')) {
             Schema::create('wmng_nodes', function (Blueprint $t) {
                 $t->id();
                 $t->foreignId('map_id')->constrained('wmng_maps')->onDelete('cascade');
@@ -363,7 +377,7 @@ try {
         }
 
         // Create links table
-        if (!Schema::hasTable('wmng_links')) {
+        if (!$isolated && !Schema::hasTable('wmng_links')) {
             Schema::create('wmng_links', function (Blueprint $t) {
                 $t->id();
                 $t->foreignId('map_id')->constrained('wmng_maps')->onDelete('cascade');
@@ -379,7 +393,7 @@ try {
         }
 
         // Create map versions table (for versioning system)
-        if (!Schema::hasTable('wmng_map_versions')) {
+        if (!$isolated && !Schema::hasTable('wmng_map_versions')) {
             Schema::create('wmng_map_versions', function (Blueprint $t) {
                 $t->id();
                 $t->unsignedBigInteger('map_id');
@@ -396,7 +410,7 @@ try {
         }
 
         // Create map favorites table (per-user favorites)
-        if (!Schema::hasTable('wmng_map_favorites')) {
+        if (!$isolated && !Schema::hasTable('wmng_map_favorites')) {
             Schema::create('wmng_map_favorites', function (Blueprint $t) {
                 $t->id();
                 $t->unsignedBigInteger('user_id');
@@ -410,7 +424,7 @@ try {
         }
 
         // Create map templates table
-        if (!Schema::hasTable('wmng_map_templates')) {
+        if (!$isolated && !Schema::hasTable('wmng_map_templates')) {
             Schema::create('wmng_map_templates', function (Blueprint $t) {
                 $t->id();
                 $t->string('name')->unique();
@@ -427,19 +441,26 @@ try {
             echo "✓ Created table 'wmng_map_templates'\n";
             seedBuiltInTemplates();
         }
-        if (!Schema::hasColumn('wmng_maps', 'title')) {
-            Schema::table('wmng_maps', function (Blueprint $t) { $t->string('title')->nullable(); });
+        if (!MapStorage::hasColumn('wmng_maps', 'title')) {
+            Schema::table(MapStorage::table('wmng_maps'), function (Blueprint $t) { $t->string('title')->nullable(); });
         }
-        if (!Schema::hasColumn('wmng_maps', 'parent_map_id')) {
-            Schema::table('wmng_maps', function (Blueprint $t) { $t->unsignedBigInteger('parent_map_id')->nullable()->index(); });
+        if (!MapStorage::hasColumn('wmng_maps', 'parent_map_id')) {
+            Schema::table(MapStorage::table('wmng_maps'), function (Blueprint $t) { $t->unsignedBigInteger('parent_map_id')->nullable()->index(); });
         }
         normalizePluginRegistration();
+        MapStorage::unlock($pdo);
+        echo $isolated
+            ? "Separate storage. Include both databases in backups.\n"
+            : "Shared storage. Decline any LibreNMS validate.php fix that drops wmng_* tables.\n";
         echo "\n✅ Database setup completed successfully (Laravel Schema method)!\n";
         exit(0);
     } else {
         throw new Exception("Laravel Schema facade not available");
     }
 
+} catch (DomainException $e) {
+    fwrite(STDERR, "Error: " . $e->getMessage() . "\n");
+    exit(1);
 } catch (Throwable $e) {
     fwrite(STDERR, "Error: Database setup failed; check the selected LibreNMS database/schema permissions.\n");
     exit(1);

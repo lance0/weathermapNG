@@ -3,18 +3,19 @@
 namespace LibreNMS\Plugins\WeathermapNG\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Exception;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\Redirect;
 use LibreNMS\Plugins\WeathermapNG\Services\TopologyPreview;
-use Exception;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 
 class PageController extends Controller
 {
     /**
      * Display main plugin page
      */
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
         // Check if database tables exist, redirect to installer if not
         if (!$this->isInstalled()) {
@@ -33,7 +34,7 @@ class PageController extends Controller
     {
         $map = null;
         if ($mapId) {
-            $map = DB::table('wmng_maps')->find($mapId);
+            $map = DB::table(MapStorage::table('wmng_maps'))->find($mapId);
         }
 
         return view('WeathermapNG::editor', [
@@ -48,7 +49,7 @@ class PageController extends Controller
      */
     public function view($mapId)
     {
-        $map = DB::table('wmng_maps')->find($mapId);
+        $map = DB::table(MapStorage::table('wmng_maps'))->find($mapId);
 
         if (!$map) {
             abort(404, 'Map not found');
@@ -63,10 +64,15 @@ class PageController extends Controller
     private function isInstalled(): bool
     {
         try {
-            $tables = DB::select("SHOW TABLES LIKE 'wmng_%'");
-            return count($tables) >= 3;
+            $ready = MapStorage::hasTable('wmng_maps')
+                && MapStorage::hasTable('wmng_nodes')
+                && MapStorage::hasTable('wmng_links');
+            if ($ready || MapStorage::database() === null) {
+                return $ready;
+            }
         } catch (Exception $e) {
-            return false;
+            // An interrupted move or a connection failure is not a new install.
         }
+        abort(503, 'Map storage unavailable. Ask an administrator to run ./lnms weathermapng:storage.');
     }
 }

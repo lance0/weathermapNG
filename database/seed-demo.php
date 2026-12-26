@@ -7,6 +7,8 @@
  * Usage: php database/seed-demo.php
  */
 
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
+
 // Determine LibreNMS path
 $possiblePaths = [
     dirname(__DIR__, 3),
@@ -46,15 +48,15 @@ try {
         $db = Illuminate\Support\Facades\DB::class;
 
         // Check if demo map exists
-        $existing = $db::table('wmng_maps')->where('name', 'demo-network')->first();
+        $existing = $db::table(MapStorage::table('wmng_maps'))->where('name', 'demo-network')->first();
         if ($existing) {
             echo "Demo map already exists (ID: {$existing->id})\n";
-            echo "Delete it first if you want to recreate: DELETE FROM wmng_maps WHERE name='demo-network'\n";
+            echo "Remove the existing demo map in the editor to recreate it.\n";
             exit(0);
         }
 
         // Create demo map
-        $mapId = $db::table('wmng_maps')->insertGetId([
+        $mapId = $db::table(MapStorage::table('wmng_maps'))->insertGetId([
             'name' => 'demo-network',
             'title' => 'Demo Network Topology',
             'description' => 'Sample network for testing WeathermapNG',
@@ -80,7 +82,7 @@ try {
 
         $nodeIds = [];
         foreach ($nodes as $node) {
-            $nodeIds[] = $db::table('wmng_nodes')->insertGetId([
+            $nodeIds[] = $db::table(MapStorage::table('wmng_nodes'))->insertGetId([
                 'map_id' => $mapId,
                 'label' => $node['label'],
                 'x' => $node['x'],
@@ -106,7 +108,7 @@ try {
         ];
 
         foreach ($links as $link) {
-            $db::table('wmng_links')->insert([
+            $db::table(MapStorage::table('wmng_links'))->insert([
                 'map_id' => $mapId,
                 'src_node_id' => $nodeIds[$link[0]],
                 'dst_node_id' => $nodeIds[$link[1]],

@@ -7,6 +7,14 @@
     <div class="card mb-3">
         <div class="card-header"><label for="installation-report">Installation support report</label></div>
         <div class="card-body">
+            @if ($installationReport['map_storage'] === 'shared')
+                <p><strong>Shared database.</strong> Answer <strong>n</strong> if LibreNMS <code>validate.php</code> offers to drop <code>wmng_*</code> tables. That would delete your maps.
+                    See <code>docs/STORAGE.md</code> for optional separate storage.</p>
+            @elseif ($installationReport['map_storage'] === 'separate')
+                <p><strong>Separate map database.</strong> Back up and restore both databases together.</p>
+            @else
+                <p>Check map storage with <code>./lnms weathermapng:storage</code> from the LibreNMS directory.</p>
+            @endif
             <p class="text-muted">Read-only, redacted installation checks. Copy this report when requesting support.</p>
             <textarea id="installation-report" class="form-control" rows="12" readonly>{{ json_encode($installationReport, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</textarea>
         </div>

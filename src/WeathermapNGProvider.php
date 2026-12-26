@@ -10,8 +10,10 @@ use LibreNMS\Plugins\WeathermapNG\Console\Commands\CreateMapCommand;
 use LibreNMS\Plugins\WeathermapNG\Console\Commands\DiscoverCommand;
 use LibreNMS\Plugins\WeathermapNG\Console\Commands\ExportMapCommand;
 use LibreNMS\Plugins\WeathermapNG\Console\Commands\ListMapsCommand;
+use LibreNMS\Plugins\WeathermapNG\Console\Commands\StorageCommand;
 use LibreNMS\Plugins\WeathermapNG\Hooks\MenuEntry;
 use LibreNMS\Plugins\WeathermapNG\Hooks\Settings;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 
 class WeathermapNGProvider extends ServiceProvider
 {
@@ -20,7 +22,9 @@ class WeathermapNGProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(MapStorage::class);
         $this->commands([
+            StorageCommand::class,
             CreateMapCommand::class,
             ListMapsCommand::class,
             ExportMapCommand::class,

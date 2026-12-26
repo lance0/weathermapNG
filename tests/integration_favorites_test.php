@@ -16,6 +16,7 @@ $app = require '/opt/librenms/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Models\User;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use LibreNMS\Plugins\WeathermapNG\Http\Controllers\MapFavoriteController;
@@ -55,7 +56,7 @@ function toggle(Map $map): array {
 }
 
 function favoriteRows(int $mapId): int {
-    return DB::table('wmng_map_favorites')->where('map_id', $mapId)->count();
+    return DB::table(MapStorage::table('wmng_map_favorites'))->where('map_id', $mapId)->count();
 }
 
 function makeUser(string $prefix): User {
@@ -75,9 +76,9 @@ $ownedUsers = [];
 $createdTable = false;
 $cleanup = function () use (&$ownedMaps, &$ownedUsers, &$createdTable) {
     try {
-        if (Schema::hasTable('wmng_map_favorites')) {
+        if (MapStorage::hasTable('wmng_map_favorites')) {
             foreach ($ownedMaps as $map) {
-                DB::table('wmng_map_favorites')->where('map_id', $map->getKey())->delete();
+                DB::table(MapStorage::table('wmng_map_favorites'))->where('map_id', $map->getKey())->delete();
             }
         }
     } catch (Throwable $e) {
@@ -108,11 +109,11 @@ $cleanup = function () use (&$ownedMaps, &$ownedUsers, &$createdTable) {
 
 try {
     // The dev stack may predate this table; create it exactly like setup.php.
-    if (!Schema::hasTable('wmng_map_favorites')) {
+    if (MapStorage::database() === null && !MapStorage::hasTable('wmng_map_favorites')) {
         (require __DIR__ . '/../database/migrations/2026_11_12_000001_create_map_favorites_table.php')->up();
         $createdTable = true;
     }
-    assert_true(Schema::hasTable('wmng_map_favorites'), 'favorites table exists');
+    assert_true(MapStorage::hasTable('wmng_map_favorites'), 'favorites table exists');
 
     $userA = makeUser('wmng-fav-a');
     $userB = makeUser('wmng-fav-b');
@@ -158,7 +159,7 @@ try {
     assert_true(favoriteRows($map->id) === 0, 'A unfavorite leaves no rows');
     toggle($map); // A favorites again
     assert_true(favoriteRows($map->id) === 1, 'A refavorite stores exactly one row');
-    $duplicate = DB::table('wmng_map_favorites')->insertOrIgnore([
+    $duplicate = DB::table(MapStorage::table('wmng_map_favorites'))->insertOrIgnore([
         'user_id' => $userA->user_id,
         'map_id' => $map->id,
         'created_at' => date('Y-m-d H:i:s'),
