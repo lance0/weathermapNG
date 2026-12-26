@@ -2,12 +2,11 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Plugins\WeathermapNG\Services\NodeMetaNormalizer;
 use Illuminate\Support\Facades\Log;
 
-class Map extends Model
+class Map extends MapStorageModel
 {
     protected $table = 'wmng_maps';
     protected $fillable = ['name', 'title', 'description', 'parent_map_id', 'options'];
@@ -39,12 +38,7 @@ class Map extends Model
             return $query->whereIn($this->getTable() . '.id', []);
         }
 
-        return $query->whereExists(function ($sub) use ($userId) {
-            $sub->select(DB::raw(1))
-                ->from('wmng_map_favorites')
-                ->whereColumn('wmng_map_favorites.map_id', 'wmng_maps.id')
-                ->where('wmng_map_favorites.user_id', $userId);
-        });
+        return $query->whereHas('favorites', fn ($favorites) => $favorites->where('user_id', $userId));
     }
 
     /** Parent map (for nested maps / drill-down hierarchy). */

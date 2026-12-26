@@ -26,6 +26,8 @@ this issue (y or n)?", answer **n**: its fix drops every `wmng_*` table, which
 deletes all maps, templates, saved versions and favorites. Do not change the JSON
 column collations to silence the warning
 ([installation note](docs/INSTALL.md#diagnostics-and-targeted-recovery)).
+For clean validation, [move the six tables to a separate database](docs/STORAGE.md)
+on the same server. This is optional and requires backing up both databases.
 
 ### Large maps use Canvas 2D
 

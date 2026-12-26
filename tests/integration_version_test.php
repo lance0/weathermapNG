@@ -22,6 +22,7 @@ use LibreNMS\Plugins\WeathermapNG\Models\Link;
 use LibreNMS\Plugins\WeathermapNG\Services\MapVersionService;
 use Illuminate\Support\Collection;
 use App\Models\User;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Plugins\WeathermapNG\Services\WebhookDispatcher;
 
@@ -165,10 +166,10 @@ try {
     // --- Test 9: reject corrupt snapshots without graph or history mutation ---
     $state = function () use ($map): array {
         return [
-            (array) DB::table('wmng_maps')->where('id', $map->id)->first(),
-            DB::table('wmng_nodes')->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
-            DB::table('wmng_links')->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
-            DB::table('wmng_map_versions')->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
+            (array) DB::table(MapStorage::table('wmng_maps'))->where('id', $map->id)->first(),
+            DB::table(MapStorage::table('wmng_nodes'))->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
+            DB::table(MapStorage::table('wmng_links'))->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
+            DB::table(MapStorage::table('wmng_map_versions'))->where('map_id', $map->id)->orderBy('id')->get()->toJson(),
         ];
     };
     $invalid = MapVersion::create(['map_id' => $map->id, 'name' => 'Invalid', 'config_snapshot' => []]);

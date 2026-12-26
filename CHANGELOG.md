@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `./lnms weathermapng:storage` reports map counts and previews an optional,
+  reversible move out of the LibreNMS database. Shared storage stays the
+  default. Decline any `validate.php` fix that drops `wmng_*` tables. See
+  [storage and paired backups](docs/STORAGE.md) for details.
+
 ## [1.18.0] - 2026-12-26
 
 ### Upgrade notes

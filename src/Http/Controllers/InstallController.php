@@ -3,11 +3,11 @@
 namespace LibreNMS\Plugins\WeathermapNG\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use Exception;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Plugins\WeathermapNG\AdminCheck;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 use LibreNMS\Plugins\WeathermapNG\WeathermapNG;
-use Exception;
 
 class InstallController extends Controller
 {
@@ -100,8 +100,12 @@ class InstallController extends Controller
     private function checkDatabaseReady(): bool
     {
         try {
-            $tables = DB::select("SHOW TABLES LIKE 'wmng_%'");
-            return count($tables) >= 5;
+            foreach (MapStorage::TABLES as $table) {
+                if (!MapStorage::hasTable($table)) {
+                    return false;
+                }
+            }
+            return true;
         } catch (Exception $e) {
             return false;
         }

@@ -2,10 +2,9 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-class Link extends Model
+class Link extends MapStorageModel
 {
     protected $table = 'wmng_links';
     protected $fillable = [

@@ -2,9 +2,7 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-class MapTemplate extends Model
+class MapTemplate extends MapStorageModel
 {
     protected $table = 'wmng_map_templates';
 

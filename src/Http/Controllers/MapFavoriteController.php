@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use LibreNMS\Plugins\WeathermapNG\Models\Map;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 use Throwable;
 
 /**
@@ -35,21 +35,22 @@ class MapFavoriteController extends Controller
 
         // Installs upgraded without re-running database/setup.php still render
         // the index; say what to do instead of a generic 500 on every click.
-        if (!Schema::hasTable('wmng_map_favorites')) {
+        if (!MapStorage::hasTable('wmng_map_favorites')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Favorites are unavailable until the plugin database tables are upgraded. Run database/setup.php from the plugin directory.',
             ], 503);
         }
 
+        $table = MapStorage::table('wmng_map_favorites');
         try {
-            $favorited = DB::transaction(function () use ($userId, $mapId) {
+            $favorited = DB::transaction(function () use ($userId, $mapId, $table) {
                 $now = now();
                 // The unique (user_id, map_id) key turns a concurrent
                 // double-click into a no-op insert instead of a duplicate or
                 // a 500; only the request that actually inserted reports the
                 // map as favorited.
-                $inserted = DB::table('wmng_map_favorites')->insertOrIgnore([
+                $inserted = DB::table($table)->insertOrIgnore([
                     'user_id' => $userId,
                     'map_id' => $mapId,
                     'created_at' => $now,
@@ -60,7 +61,7 @@ class MapFavoriteController extends Controller
                     return true;
                 }
 
-                DB::table('wmng_map_favorites')
+                DB::table($table)
                     ->where('user_id', $userId)
                     ->where('map_id', $mapId)
                     ->delete();
@@ -71,7 +72,7 @@ class MapFavoriteController extends Controller
             return response()->json([
                 'success' => true,
                 'favorited' => $favorited,
-                'count' => DB::table('wmng_map_favorites')->where('map_id', $mapId)->count(),
+                'count' => DB::table($table)->where('map_id', $mapId)->count(),
             ]);
         } catch (Throwable $e) {
             // Never leak SQL or connection details to the browser.

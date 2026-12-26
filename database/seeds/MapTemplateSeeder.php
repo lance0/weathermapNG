@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\DB;
+use LibreNMS\Plugins\WeathermapNG\Support\MapStorage;
 
 class MapTemplateSeeder
 {
@@ -238,7 +239,7 @@ class MapTemplateSeeder
             ],
         ];
         foreach ($templates as $template) {
-            DB::table('wmng_map_templates')->insert($template);
+            DB::table(MapStorage::table('wmng_map_templates'))->insert($template);
         }
 
         echo "Created " . count($templates) . " map templates\n";
