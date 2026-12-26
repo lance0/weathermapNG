@@ -62,7 +62,7 @@ cannot stop requests already in progress.
 ./lnms weathermapng:storage --to=weathermapng --apply
 ./lnms weathermapng:storage
 php html/plugins/WeathermapNG/verify-deployment.php
-php validate.php -m database -g
+php validate.php -g database
 ```
 
 Compare the counts and check for remaining warnings. Restart long-running

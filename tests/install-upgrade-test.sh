@@ -187,7 +187,8 @@ setup
 for suite in favorites version; do
     docker exec -u librenms -e DB_DATABASE="$scratch" "$app_container" php "$plugin/tests/integration_${suite}_test.php"
 done
-docker exec -u librenms -w "$root" -e DB_DATABASE="$scratch" "$app_container" php validate.php -m database -g > "$work/validate.log"
+docker exec -u librenms -w "$root" -e DB_DATABASE="$scratch" "$app_container" php validate.php -g database > "$work/validate.log"
+if ! grep -qi 'database schema correct' "$work/validate.log"; then echo 'FAIL: no successful LibreNMS schema check'; exit 1; fi
 if grep -q 'wmng_' "$work/validate.log"; then echo 'FAIL: map tables appear in LibreNMS validation'; exit 1; fi
 
 # Simulate a crash after the rename, before the final routing record write.
