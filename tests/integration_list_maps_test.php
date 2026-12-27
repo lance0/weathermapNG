@@ -9,6 +9,10 @@ use LibreNMS\Plugins\WeathermapNG\Models\Node;
 require '/opt/librenms/vendor/autoload.php';
 $app = require '/opt/librenms/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+set_exception_handler(static function (Throwable $error): never {
+    fwrite(STDERR, 'FAIL: ' . $error->getMessage() . "\n");
+    exit(1);
+});
 
 DB::beginTransaction();
 try {
