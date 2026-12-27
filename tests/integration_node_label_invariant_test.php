@@ -48,7 +48,12 @@ try {
     $admin->setPassword(bin2hex(random_bytes(16)));
     $admin->save();
     $admin->assignRole('admin');
-    config(['librenms.install' => false, 'weathermapng.webhooks.urls' => []]);
+    // A database rollback cannot recall a lifecycle notification.
+    config([
+        'librenms.install' => false,
+        'weathermapng.webhook_urls' => '',
+        'weathermapng.webhooks.urls' => [],
+    ]);
 
     $session = app('session')->driver();
     $session->start();
