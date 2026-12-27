@@ -54,7 +54,7 @@ test-one name:
 test-integration:
     #!/usr/bin/env bash
     set -euo pipefail
-    for t in tests/integration_savemaprequest_test.php tests/integration_node_label_invariant_test.php tests/integration_version_test.php tests/integration_embed_auth_test.php tests/integration_install_report_test.php tests/integration_favorites_test.php; do
+    for t in tests/integration_savemaprequest_test.php tests/integration_node_label_invariant_test.php tests/integration_version_test.php tests/integration_embed_auth_test.php tests/integration_install_report_test.php tests/integration_favorites_test.php tests/integration_list_maps_test.php; do
         echo "=== $t ==="
         docker exec -u librenms librenms-dev bash -c "cd /opt/librenms/html/plugins/WeathermapNG && php $t"
     done
