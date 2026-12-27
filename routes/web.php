@@ -26,6 +26,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 
     Route::get('plugin/WeathermapNG/api/devices', [LookupController::class, 'devices'])->name('weathermapng.devices');
     Route::get('plugin/WeathermapNG/api/device/{id}/ports', [LookupController::class, 'ports'])->name('weathermapng.device.ports');
+    Route::get('plugin/WeathermapNG/api/device/{id}/custom-oids', [LookupController::class, 'customOids'])->name('weathermapng.device.custom-oids');
 
     Route::post('plugin/WeathermapNG/map', [MapController::class, 'create'])->name('weathermapng.map.create');
     Route::put('plugin/WeathermapNG/map/{map}', [MapController::class, 'update'])->name('weathermapng.map.update');

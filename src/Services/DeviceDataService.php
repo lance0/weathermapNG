@@ -33,10 +33,10 @@ class DeviceDataService
     }
 
     /**
-     * Fetch metrics for many nodes in at most three queries.
+     * Fetch metrics for many nodes in three queries plus one for mapped custom OIDs.
      *
-     * @param array|Collection $nodes
-     * @return array<int, array{cpu: ?float, mem: ?float, latency_ms: ?float, packet_loss_pct: ?float}>
+     * @param array|\Illuminate\Support\Collection $nodes
+     * @return array<int, array{cpu: ?float, mem: ?float, latency_ms: ?float, packet_loss_pct: ?float, custom_oid?: array{label: string, unit: string, value: float}}>
      */
     public function getNodeMetricsBatch($nodes): array
     {
@@ -58,6 +58,10 @@ class DeviceDataService
             } else {
                 $result[$node->id] = DeviceMetricsService::EMPTY_METRICS;
             }
+        }
+
+        foreach (CustomOidMetrics::forNodes($nodes) as $nodeId => $reading) {
+            $result[$nodeId]['custom_oid'] = $reading;
         }
 
         return $result;

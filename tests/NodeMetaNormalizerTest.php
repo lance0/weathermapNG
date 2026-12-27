@@ -100,4 +100,19 @@ class NodeMetaNormalizerTest extends TestCase
             $this->assertStringContainsString('NodeMetaNormalizer::sanitize', $content, $path . ' must normalize meta on write');
         }
     }
+
+    public function test_custom_oid_mapping_keeps_only_valid_display_settings(): void
+    {
+        $mapping = ['id' => 5, 'label' => ' Power ', 'unit' => ' W ', 'scale' => '0.01', 'extra' => 1];
+        $this->assertSame(['id' => 5, 'label' => 'Power', 'unit' => 'W', 'scale' => 0.01],
+            NodeMetaNormalizer::sanitize(['custom_oid' => $mapping])['custom_oid']);
+        foreach ([
+            ['id' => -1], ['id' => true], ['label' => []], ['label' => ' '], ['unit' => str_repeat('x', 21)],
+            ['scale' => -1], ['scale' => '1e999'], ['scale' => 0],
+        ] as $invalid) {
+            $this->assertSame(['interface_id' => 4], NodeMetaNormalizer::sanitize([
+                'interface_id' => 4, 'custom_oid' => $invalid + $mapping,
+            ]));
+        }
+    }
 }
