@@ -101,6 +101,13 @@ class DeviceMetricsServiceTest extends TestCase
 
     public function test_custom_oids_are_scoped_to_each_node_and_loaded_in_one_query(): void
     {
+        $pdo = DB::connection()->getPdo();
+        $clock = static fn (?string $timestamp = null) => $timestamp === null ? time() : strtotime($timestamp);
+        if ($pdo instanceof \PDO\Sqlite) {
+            $pdo->createFunction('UNIX_TIMESTAMP', $clock);
+        } else {
+            $pdo->sqliteCreateFunction('UNIX_TIMESTAMP', $clock);
+        }
         DB::statement('CREATE TABLE customoids (customoid_id INTEGER, device_id INTEGER,
             customoid_passed INTEGER, customoid_deleted INTEGER, customoid_current REAL, lastupdate TEXT,
             customoid_descr TEXT, customoid_unit TEXT, customoid_datatype TEXT)');

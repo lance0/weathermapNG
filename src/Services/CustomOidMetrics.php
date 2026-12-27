@@ -2,7 +2,6 @@
 
 namespace LibreNMS\Plugins\WeathermapNG\Services;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -46,12 +45,13 @@ final class CustomOidMetrics
             return [];
         }
 
-        $now = CarbonImmutable::now();
         try {
             $rows = self::active()
                 ->whereIn('customoid_id', array_unique(array_column($mappings, 'id')))
                 ->whereIn('device_id', array_unique(array_column($mappings, 'device')))
-                ->whereBetween('lastupdate', [$now->subSeconds($maxAge), $now])
+                // LibreNMS stores lastupdate as TIMESTAMP. Use the database clock
+                // for both bounds even when PHP and SQL have different time zones.
+                ->whereRaw('UNIX_TIMESTAMP(lastupdate) BETWEEN UNIX_TIMESTAMP() - ? AND UNIX_TIMESTAMP()', [$maxAge])
                 ->get(['customoid_id', 'device_id', 'customoid_current'])
                 ->keyBy('customoid_id');
         } catch (QueryException) {

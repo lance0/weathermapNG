@@ -119,14 +119,20 @@ async function checkExports(page, id, editor) {
             ]);
             $legacy->nodes()->where('label', $label)->update(['device_id' => $device]);
         }
+        // A TIMESTAMP is displayed in the connection's time zone, which may differ from PHP.
+        Illuminate\\Support\\Facades\\DB::statement("SET time_zone = '+05:30'");
         $oid = Illuminate\\Support\\Facades\\DB::table('customoids')->insertGetId([
             'device_id' => $devices[0], 'customoid_descr' => 'Fan speed', 'customoid_unit' => 'rpm',
-            'customoid_passed' => 1, 'customoid_current' => 2500, 'lastupdate' => now(),
+            'customoid_passed' => 1, 'customoid_current' => 2500,
         ]);
-        echo json_encode(['oid' => $oid, 'devices' => $devices, 'map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
+        $reading = LibreNMS\\Plugins\\WeathermapNG\\Services\\CustomOidMetrics::forNodes([
+            (object) ['id' => 1, 'device_id' => $devices[0], 'meta' => ['custom_oid' => ['id' => $oid, 'label' => 'Fan']]],
+        ]);
+        echo json_encode(['reading' => $reading[1]['value'] ?? null, 'oid' => $oid, 'devices' => $devices, 'map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
     `));
     let browser;
     try {
+        assert.equal(fixture.reading, 2500, 'Fresh OID in a different SQL time zone');
         browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
         const context = await browser.newContext();
         const page = await context.newPage();
@@ -142,21 +148,19 @@ async function checkExports(page, id, editor) {
         ]);
         assert.ok(new URL(page.url()).pathname.endsWith(`/embed/${fixture.map}`));
         assert.equal((await page.goto(`${base}/plugin/WeathermapNG`)).status(), 200);
-        // Read the body as soon as the response arrives. Playwright can evict
-        // the network resource by the time a later navigation/await asks for
-        // it ("No resource with given identifier found").
-        const editorData = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/json`))
-            .then(async response => ({ status: response.status(), body: await response.json() }));
+        // Chromium can evict response bodies across navigation. Check the actual
+        // editor request and loaded graph, then read saved JSON through the API.
+        const editorData = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/json`));
         await page.goto(`${base}/plugin/WeathermapNG/editor/${fixture.child}`);
-        const editorResponse = await editorData;
-        assert.equal(editorResponse.status, 200);
-        assert.equal(editorResponse.body.id, fixture.child);
+        assert.equal((await editorData).status(), 200);
         await page.waitForFunction(() => window.WMNG?.EditorState?.mapDataLoaded);
-        assert.equal(await page.evaluate(() => WMNG.EditorState.nodes.length), 1);
+        assert.deepEqual(await page.evaluate(() => WMNG.EditorState.nodes.map(n => n.label)), ['Child fixture']);
         const saved = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/save`));
         await page.locator('[onclick="saveMap()"]').click();
         assert.equal((await saved).status(), 200);
-        assert.equal((await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.child}/json`)).json()).nodes.length, 1);
+        const savedMap = await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.child}/json`)).json();
+        assert.equal(savedMap.id, fixture.child);
+        assert.deepEqual(savedMap.nodes.map(n => n.label), ['Child fixture']);
         console.log('PASS: browser login, index, editor JSON load, and save preserve map content');
 
         for (const [id, width, height] of [[fixture.legacy, 1173, 641], [fixture.child, 1013, 619]]) {
@@ -215,7 +219,9 @@ async function checkExports(page, id, editor) {
         await page.fill('#node-oid-scale', '0.001');
         const applied = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/node/'));
         await page.getByRole('button', { name: 'Apply node changes' }).click();
-        const patched = (await (await applied).json()).node;
+        assert.equal((await applied).status(), 200);
+        const persisted = await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.legacy}/json`)).json();
+        const patched = persisted.nodes.find(node => node.label === 'Legacy A');
         assert.equal(patched.meta.interface_id, 77, 'Applying a metric must preserve the saved interface');
         assert.equal(patched.meta.custom_oid.id, fixture.oid);
         const metricSave = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.legacy}/save`));
