@@ -3,8 +3,9 @@
 namespace LibreNMS\Plugins\WeathermapNG\Console\Commands;
 
 use Illuminate\Console\Command;
-use LibreNMS\Plugins\WeathermapNG\Services\LegacyConfService;
 use LibreNMS\Plugins\WeathermapNG\Models\Map;
+use LibreNMS\Plugins\WeathermapNG\Services\LegacyConfService;
+use Symfony\Component\Console\Output\OutputInterface;
 
 class ExportMapCommand extends Command
 {
@@ -17,7 +18,13 @@ class ExportMapCommand extends Command
 
     public function handle(): int
     {
-        $mapId = (int) $this->argument('map_id');
+        $mapId = filter_var($this->argument('map_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($mapId === false) {
+            $this->error('Map ID must be a positive integer.');
+
+            return self::FAILURE;
+        }
+
         $format = $this->option('format') ?: 'json';
 
         if (!in_array($format, ['json', 'conf'], true)) {
@@ -39,15 +46,15 @@ class ExportMapCommand extends Command
         } else {
             $output = json_encode(
                 $map->toJsonModel(),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
             );
         }
 
         $file = $this->option('output');
 
-        if ($file) {
+        if ($file !== null && $file !== '') {
             $written = file_put_contents($file, $output);
-            if ($written === false) {
+            if ($written !== strlen($output)) {
                 $this->error("Failed to write to {$file}");
 
                 return self::FAILURE;
@@ -57,7 +64,8 @@ class ExportMapCommand extends Command
             return self::SUCCESS;
         }
 
-        $this->line($output);
+        // Map content may contain literal Symfony formatting tags.
+        $this->output->writeln($output, OutputInterface::OUTPUT_RAW);
 
         return self::SUCCESS;
     }

@@ -4,6 +4,7 @@ namespace LibreNMS\Plugins\WeathermapNG\Console\Commands;
 
 use Illuminate\Console\Command;
 use LibreNMS\Plugins\WeathermapNG\Models\Map;
+use Symfony\Component\Console\Output\OutputInterface;
 
 class ListMapsCommand extends Command
 {
@@ -32,7 +33,10 @@ class ListMapsCommand extends Command
                 'updated_at' => $map->updated_at?->toIso8601String(),
             ])->toArray();
 
-            $this->line(json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            $this->output->writeln(
+                json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                OutputInterface::OUTPUT_RAW
+            );
 
             return self::SUCCESS;
         }
