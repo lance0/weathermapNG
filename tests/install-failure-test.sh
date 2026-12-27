@@ -9,7 +9,30 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 printf 'Installer fixture UID: %s\n' "$(id -u)"
 WORK="$(mktemp -d)"
+# Match the physical checkout URL registered by the installer even under a symlinked TMPDIR.
+WORK=$(cd "$WORK" && pwd -P)
 trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
+# Check identity with real descriptors and PHP before installing the command mocks.
+# shellcheck source=scripts/install-common.sh
+source "$SOURCE/scripts/install-common.sh"
+(
+    exec {fd}>>"$WORK/first.lock"
+    ln -s "$WORK/first.lock" "$WORK/alias.lock"
+    install_lock_matches "$fd" "$WORK/alias.lock"
+    mv "$WORK/first.lock" "$WORK/old.lock"
+    touch "$WORK/first.lock"
+    if install_lock_matches "$fd" "$WORK/first.lock"; then
+        echo 'FAIL: replaced lock file matched the inherited descriptor' >&2
+        exit 1
+    fi
+    exec {fd}>&-
+    if install_lock_matches "$fd" "$WORK/old.lock"; then
+        echo 'FAIL: closed descriptor matched the previous lock file' >&2
+        exit 1
+    fi
+)
+echo 'PASS: inherited descriptors match only the same open file'
+
 PLUGIN="$WORK/plugin source"
 export COMPOSER_HOME="$WORK/composer-home"
 export LIBRENMS_PATH="$WORK/selected root's app"
@@ -391,7 +414,7 @@ after=$("$REAL_GIT" -C "$WORK/new-source" rev-parse HEAD)
 assert_upgrade_refused() {
     local observed_head
     : > "$INSTALL_LOG"
-    if PATH="${1:-$PATH}" /bin/bash "$PLUGIN/deploy.sh" > "$WORK/output" 2>&1; then
+    if PATH="${1:-$PATH}" "$BASH" "$PLUGIN/deploy.sh" > "$WORK/output" 2>&1; then
         echo 'FAIL: invalid upgrade preflight accepted' >&2; exit 1
     fi
     grep -q 'Error:' "$WORK/output"

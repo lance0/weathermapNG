@@ -57,7 +57,12 @@ just check
 | `just check-security` | Scans PHP sources for hardcoded secrets |
 | `just check` | `lint`, `check-metadata`, `check-docs`, `check-security`, `test` |
 
-The PHPUnit suite has 455 tests and 1760 assertions. Add tests for new behavior.
+The installer fixtures in PHPUnit need Bash 4.1+ and `flock`. On macOS,
+install both with `brew install bash flock` and put the Homebrew bin directory
+first on `PATH` so `bash` selects the newer shell. Production install and
+upgrade checks still run on Linux.
+
+Add tests for new behavior.
 A focused run takes one class:
 
 ```bash

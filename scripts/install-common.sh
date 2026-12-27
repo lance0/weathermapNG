@@ -75,13 +75,32 @@ preflight_install_runtime() {
     done
 }
 
+install_lock_matches() {
+    local fd=$1 file=$2
+    [[ "$fd" =~ ^[0-9]+$ && -f "$file" ]] || return 1
+    if [[ -d /proc/self/fd ]]; then
+        [[ "/proc/self/fd/$fd" -ef "$file" ]]
+        return
+    fi
+
+    # On macOS /dev/fd reports its own device number. Compare the open file
+    # directly, using the same PHP CLI already required by preflight.
+    # shellcheck disable=SC2016
+    php -r '
+        $stream = @fopen("php://fd/" . $argv[1], "r");
+        $open = $stream ? fstat($stream) : false;
+        $path = @stat($argv[2]);
+        exit($open && $path && $open["dev"] === $path["dev"] && $open["ino"] === $path["ino"] ? 0 : 1);
+    ' -n -- "$fd" "$file"
+}
+
 install_lock() {
     local variable=$1 resource=$2 file=$3 fd=${!1:-} previous saved_umask
     # Reuse only inherited descriptors for this inode, never a claimed "held" flag.
-    if ! [[ "$fd" =~ ^[0-9]+$ && -f "/proc/self/fd/$fd" && "/proc/self/fd/$fd" -ef "$file" ]]; then
+    if ! install_lock_matches "$fd" "$file"; then
         fd=
         for previous in "${install_lock_fds[@]}"; do
-            if [[ "/proc/self/fd/$previous" -ef "$file" ]]; then fd=$previous; break; fi
+            if install_lock_matches "$previous" "$file"; then fd=$previous; break; fi
         done
         if [ -z "$fd" ]; then
             saved_umask=$(umask)
