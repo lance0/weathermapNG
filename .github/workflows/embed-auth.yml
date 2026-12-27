@@ -37,6 +37,9 @@ jobs:
             done
           '
 
+      - name: Check single-node and bulk label writes
+        run: docker exec -u librenms librenms-dev php /opt/librenms/html/plugins/WeathermapNG/tests/integration_node_label_invariant_test.php
+
       - name: Exercise real session/token middleware and route binding
         run: |
           docker exec -u librenms librenms-dev php /opt/librenms/html/plugins/WeathermapNG/tests/integration_embed_auth_test.php
