@@ -8,9 +8,10 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-if ($argc !== 1) {
+$json = $argc === 2 && $argv[1] === '--json';
+if ($argc !== 1 && !$json) {
     $help = $argc === 2 && in_array($argv[1], ['--help', '-h'], true);
-    fwrite($help ? STDOUT : STDERR, "Usage: ./bin/check-update.php\nCompare this source with the latest stable GitHub release. No changes are made.\n");
+    fwrite($help ? STDOUT : STDERR, "Usage: ./bin/check-update.php [--json]\nCompare this source with the latest stable GitHub release. No changes are made.\n  --json  Print the comparison as a single JSON object.\n");
     exit($help ? 0 : 2);
 }
 
@@ -34,7 +35,7 @@ try {
         fclose($stream);
 
         return $body ?: '';
-    });
+    }, $json);
 } catch (RuntimeException $e) {
     fwrite(STDERR, 'Update check failed. ' . $e->getMessage() . "\n");
     exit(1);

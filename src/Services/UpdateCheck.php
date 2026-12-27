@@ -10,7 +10,7 @@ final class UpdateCheck
     private const RELEASES = 'https://github.com/lance0/weathermapNG/releases/tag/';
 
     /** Compare source metadata only. No application bootstrap or Composer install needed. */
-    public static function report(string $root, callable $fetch): string
+    public static function report(string $root, callable $fetch, bool $json = false): string
     {
         $current = trim((string) @file_get_contents($root . '/VERSION'));
         $package = json_decode((string) @file_get_contents($root . '/composer.json'), true);
@@ -27,9 +27,23 @@ final class UpdateCheck
             throw new RuntimeException('Expected a published stable WeathermapNG release from GitHub.');
         }
 
+        $comparison = version_compare($current, substr($tag, 1));
+        if ($json) {
+            // Automation needs the comparison only. Skip Git detection and shell instructions.
+            return json_encode([
+                'status' => match ($comparison) {
+                    -1 => 'update_available',
+                    0 => 'current',
+                    1 => 'ahead',
+                },
+                'local_version' => $current,
+                'latest_version' => substr($tag, 1),
+                'release_url' => self::RELEASES . $tag,
+            ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        }
+
         $source = self::source($root, $current);
         $report = "WeathermapNG source: v$current ($source)\nLatest stable: $tag\n" . self::RELEASES . "$tag\n";
-        $comparison = version_compare($current, substr($tag, 1));
         if ($comparison === 0) {
             return $report . "Version numbers match. Local changes and the running installation were not checked.\n";
         }

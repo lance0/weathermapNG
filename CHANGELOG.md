@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Use `./bin/check-update.php --json` for a read-only version comparison in
+  monitoring jobs. The default human-readable output is unchanged.
+
 ## [1.19.0] - 2026-12-26
 
 ### Upgrade notes

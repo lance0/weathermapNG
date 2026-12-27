@@ -242,6 +242,20 @@ The check reads local metadata and makes one public HTTPS request to
 and makes no changes. It checks version numbers only. A match does not verify
 local edits, the deployed code or the running web process.
 
+For monitoring, run `./bin/check-update.php --json`. A successful check prints
+one JSON object on stdout. The `status` field is `update_available`, `current`
+or `ahead`. The last means the local version is newer than the latest stable
+release. Both version fields omit the leading `v`. A matching release looks
+like this.
+
+```json
+{"status":"current","local_version":"1.19.0","latest_version":"1.19.0","release_url":"https://github.com/lance0/weathermapNG/releases/tag/v1.19.0"}
+```
+
+JSON mode skips Git inspection and upgrade commands. A failed check writes a
+diagnostic to stderr and leaves stdout empty. Check the exit status before
+reading the result.
+
 Exit status is 0 for a successful comparison, 1 for an unavailable result and
 2 for invalid arguments. If the script is missing on an older release or PHP
 cannot reach GitHub, review the
