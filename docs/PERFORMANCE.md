@@ -13,7 +13,7 @@ large map before changing rendering code.
 
 ## Current behavior
 
-These optimizations are in the current code and run without configuration.
+These optimizations run by default. Changes since the latest release are marked below.
 
 ### Viewport culling (v1.12.0)
 
@@ -73,8 +73,8 @@ budget.
 ### Zoom-based label hiding
 
 Below 0.6 zoom the embed hides secondary node text (the traffic total and the
-CPU/MEM and ping lines) while keeping node labels. Link labels are not affected. This
-keeps dense maps readable without removing identity.
+CPU/MEM and ping lines) while keeping node names and link labels visible.
+On `main`, the same threshold applies to custom OID readings.
 
 ### Batched server queries
 
@@ -87,6 +87,11 @@ The live, embed, and SSE paths preload everything the serializer reads:
   `RrdDataService` caches then answer per-node and per-link reads without
   issuing a query each.
 
+On `main`, [custom OID readings](EMBED.md#custom-oid-metrics) add one
+batched query per refresh when node metrics are enabled and a device has
+a configured reading. With no selections or `custom_oid_max_age` set to
+zero, the viewer skips that query. The `metrics=0` URL option only changes the display.
+
 A recorded run on a 50-node / 50-link map dropped the live/embed/SSE path from
 roughly 400 queries to roughly 10. That number is a reference point from one
 fixture, not a guarantee; the shape of the win is that query count stays
@@ -94,9 +99,8 @@ roughly constant as node and link counts grow.
 
 ## Data and caching
 
-There is no dedicated cache service. Caching is inline `Cache::remember` in the
-services that fetch data, each with a `weathermapng.*` key scoped by resource
-id, so writes invalidate the relevant data without wildcard clearing:
+Traffic and lookup services use Laravel's `Cache::remember` with keys scoped
+to the port, device or search term.
 
 | Service | Key | Scope |
 |---------|-----|-------|
@@ -106,10 +110,9 @@ id, so writes invalidate the relevant data without wildcard clearing:
 | `RrdDataService` | Request-local only | RRD file metadata |
 
 Persistent entries use `weathermapng.cache_ttl` (default 300 seconds).
-`RrdDataService` caches reset per request so polls never read stale RRD
-metadata. When changing map, node, link, device lookup, or live traffic
-behavior, verify that cache keys do not collide and that writes invalidate what
-users expect to change.
+A shorter viewer refresh interval can return the same cached values.
+`RrdDataService` keeps metadata for the duration of the request, which can
+span multiple SSE frames.
 
 ## RRD and live data
 
@@ -138,8 +141,7 @@ measurement goals, not hard limits.
 | Medium | 25-100 | 50-250 | Smooth pan/zoom; culling active outside the viewport; particle density drops after 150 links |
 | Large | 100+ | 250+ | Culling active; reduced particles; secondary labels appear at 0.6 zoom and above; map-wide particle cap 1500 |
 
-Editor and embed share the culling and label behavior but draw different
-chrome. Measure both. Above 300 nodes, Canvas 2D remains the engine until the
+The editor and viewer both cull off-screen objects. Measure each separately. Above 300 nodes, Canvas 2D remains the engine until the
 WebGL migration described in
 [ROADMAP.md](../ROADMAP.md#long-term); do not document a node limit
 without repeatable measurements.
@@ -150,17 +152,14 @@ without repeatable measurements.
    built-in templates or the editor; keep backgrounds and label settings
    identical.
 2. Load each map twice and measure the second load so caches are warm.
-3. Measure the server payload with an authenticated request. A session cookie
-   or the embed token both work:
-   ```bash
-   curl -sS -o /dev/null -w '%{time_total}\n' \
-     'https://librenms.example/plugin/WeathermapNG/api/maps/1/live'
-   ```
-   Repeat five times and compare the median, not a single run.
+3. In a logged-in browser, open the viewer with `?sse=0`. In the Network
+   panel, filter for `/api/maps/{map}/live` using the actual map ID. Verify
+   HTTP 200 and a JSON response before recording the median duration of five
+   requests. A login redirect gives a misleading result.
 4. Record a 5-second pan and zoom in the browser Performance panel. Check frame
    times during pan, not only the idle frame rate.
 5. Repeat with `?graphs=0`, `?metrics=0`, and `?sse=0&interval=60` to isolate
-   graph hover, metric queries, and the transport.
+   graph hover, metric rendering and the transport.
 6. Add `?debugDots=2` to an embed URL for an on-screen panel with the current
    transform, particle cache size, RAF state, and `nodeById` size.
    `?debugDots=1` draws a cross at each particle position.

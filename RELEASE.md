@@ -14,12 +14,12 @@ WeathermapNG release; versioning rules live in
 - Any required CI workflow is red, including Embed Authentication and
   Installation Tests.
 - Any manual QA item fails.
-- `just check-docs` fails: a required document is missing or install guidance
-  lost its required literals.
+- `just check-docs` fails, including broken local links or anchors when Node is installed.
 
 ## 1. Pre-release validation flow
 
-Run these in order. Stop and fix anything that fails.
+Run these in order. Replace `<version>` with the target version number in
+all commands. Stop and fix anything that fails.
 
 1. **Run the full gate** (lint, metadata, docs, security, PHPUnit) plus the pure
    Node suites, including the documentation link/anchor check:
@@ -36,9 +36,14 @@ Run these in order. Stop and fix anything that fails.
    just release-bump v<version>
    ```
 
-3. **Update the tagged install examples** in [docs/INSTALL.md](docs/INSTALL.md)
-   for this release, then **add the changelog entry** under
-   `## [<version>] - <YYYY-MM-DD>` above the previous release section.
+3. **Finish the release docs by hand.** Update the quick start in
+   [README.md](README.md#quick-start), the tagged install and upgrade commands
+   in [docs/INSTALL.md](docs/INSTALL.md) and the [compatibility table](docs/DEPLOYMENT.md#compatibility)
+   with the versions actually tested. Update the current release line and
+   completed work in [ROADMAP.md](ROADMAP.md). Review all references to
+   unreleased features in the guides. Move the released changes into
+   `## [<version>] - <YYYY-MM-DD>` in [CHANGELOG.md](CHANGELOG.md) and keep
+   `## [Unreleased]` for future edits.
 
 4. **Run the release preflight** — repeats `just check` and confirms `VERSION`
    matches the release target:
@@ -47,12 +52,9 @@ Run these in order. Stop and fix anything that fails.
    just release-check v<version>
    ```
 
-5. **Commit and push the version bump**, then wait for every workflow in
-   `.github/workflows/` to pass:
-   - `ci.yml`
-   - `installation-tests.yml`
-   - `embed-auth.yml` (called by CI and the release workflow)
-   - `release.yml` (validates on tag)
+5. **Commit and push the version bump.** Verify CI and Installation Tests on
+   the release commit. CI calls the Embed Authentication workflow. The Release
+   workflow starts only after the tag is pushed in step 7.
 
 6. **Run the manual QA checklist** in section 2 against a real LibreNMS
    instance.
@@ -81,14 +83,17 @@ blocks the release.
 | Editor | Create a map; add nodes and links; drag nodes; save; undo/redo; zoom and pan. |
 | Embed | Open an embedded map; confirm it renders; verify live updates over SSE; verify embed controls and kiosk mode. |
 | Settings | Open the settings page; confirm non-admins are denied; confirm existing settings load and save. |
+| CLI | Compare `weathermapng:list-maps --format=json` with a known map. [Export the map](docs/CLI.md#export-one-map) in both formats and verify labels and topology. |
 | Install | On a clean LibreNMS install, run `quick-install.sh`; confirm WeathermapNG routes appear under the plugin menu and `/plugin/WeathermapNG` loads. |
-| Upgrade | From the previous release, follow [the canonical upgrade guide](docs/INSTALL.md#updating); confirm existing maps, templates, saved versions, settings, editor and embed access survive. |
+| Upgrade | Check the installed version with `./bin/check-update.php` when available. From the previous release, follow [the canonical upgrade guide](docs/INSTALL.md#updating). Confirm existing maps, templates, saved versions, settings, editor and embed access survive. |
 
 CI covers part of this checklist. `embed-auth.yml` checks real session cookies
 with token auth configured and unconfigured, token-only access, route binding,
 Chromium viewer navigation, favorites, version restore, and the install/upgrade
 lifecycle. Run the HTTP integration suites locally with `just test-integration`
-against the `librenms-dev` stack from `just dev-up`.
+against the `librenms-dev` stack from `just dev-up`. See the
+[local test guide](CONTRIBUTING.md#integration-and-browser-testing) for the
+separate screenshot comparison.
 
 ## 3. SemVer guidelines
 
@@ -111,7 +116,7 @@ release preflight, or the Release workflow:
 
 | Source | Requirement |
 |--------|-------------|
-| `VERSION` | Canonical version string, one line (for example `1.17.1`). |
+| `VERSION` | Canonical version string, one line (for example `1.19.0`). |
 | `composer.json` | The `"version"` field equals `VERSION` exactly. |
 | `CHANGELOG.md` | Contains `## [<version>] - <YYYY-MM-DD>` matching `VERSION`. |
 | Git tag | `v<version>` matches `VERSION`; the Release workflow checks this. |

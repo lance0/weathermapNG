@@ -8,6 +8,8 @@ WeathermapNG LibreNMS plugin.
 | Requirement | Needed for |
 |-------------|------------|
 | PHP 8.2+ with `ext-gd`, `ext-json`, `ext-mbstring` | All PHP work and the PHPUnit suite |
+| `pdo_sqlite` | Database-backed PHPUnit fixtures. PHPUnit skips these tests if the extension is missing. |
+| Linux with Bash, `flock` and `/proc/self/fd` | Installer and upgrade fixtures in the full PHPUnit suite |
 | Composer 2 | Dependency installation and metadata validation |
 | Git | Source checkout and commits |
 | Node.js | `just test-js` and the browser suites |
@@ -15,10 +17,9 @@ WeathermapNG LibreNMS plugin.
 | A LibreNMS instance | Manual UI, install, and upgrade validation |
 | [`just`](https://just.systems/) (optional) | The standard task runner used by CI |
 
-PHP 8.3 and 8.4 are supported; CI runs the suite on 8.2, 8.3, and 8.4, plus a
-LibreNMS Docker image for exact-runtime parity. Host PHP with `composer install`
-is the normal development path. Use the Docker image when you need to reproduce
-CI's LibreNMS runtime, not as the only way to run tooling.
+CI runs the suite on PHP 8.2, 8.3 and 8.4 and in the LibreNMS Docker image.
+On hosts without Linux file descriptor support, use the Docker commands
+below for the installer tests. Documentation and JavaScript checks can run on the host.
 
 ## Development setup
 
@@ -39,10 +40,11 @@ just setup
 `just setup` installs Composer to `~/.local/bin` when it is missing, then runs
 `composer install`. Without `just`, run `composer install` directly.
 
-Run the standard local gate before opening a pull request:
+Run both local checks before opening a pull request.
 
 ```bash
 just check
+just test-js
 ```
 
 | Command | Runs |
@@ -57,16 +59,24 @@ just check
 | `just check-security` | Scans PHP sources for hardcoded secrets |
 | `just check` | `lint`, `check-metadata`, `check-docs`, `check-security`, `test` |
 
-The PHPUnit suite has 455 tests and 1760 assertions. Add tests for new behavior.
-A focused run takes one class:
+Add tests for new behavior. To run one PHPUnit class on its own, use
 
 ```bash
 just test-one MapServiceTest
 ```
 
-To run the suite inside the LibreNMS image, matching CI's Docker job:
+For CI's Docker setup, install dependencies in the image before running
+PHPUnit. Use a development checkout because Composer writes to `vendor/`.
+The image may omit `pdo_sqlite`. For full fixture coverage, use a Linux PHP
+environment with that extension enabled.
 
 ```bash
+docker run --rm --entrypoint composer \
+  -v "$PWD":/opt/librenms/html/plugins/WeathermapNG \
+  -w /opt/librenms/html/plugins/WeathermapNG \
+  librenms/librenms:latest \
+  install --no-interaction --no-progress --prefer-dist
+
 docker run --rm --entrypoint php \
   -v "$PWD":/opt/librenms/html/plugins/WeathermapNG \
   -w /opt/librenms/html/plugins/WeathermapNG \
@@ -85,10 +95,14 @@ just test-integration
 just dev-stop
 ```
 
-`just test-integration` runs the `tests/integration_*.php` suites inside the
-`librenms-dev` container. After editing source, `just dev-sync` copies tracked
-plugin files into the container; it excludes `vendor/`, so reinstall dependencies
-there if needed.
+Use a disposable database. `just test-integration` runs each
+`tests/integration_*_test.php` inside `librenms-dev`, including the CLI listing
+and export checks. The node label test creates a temporary administrator
+inside a transaction and rolls back its fixtures. The lifecycle fixture runs
+separately during installation testing.
+
+The dev stack mounts the checkout. `just dev-sync` copies tracked files from
+`src/`, `config/`, `routes/`, `resources/` and `database/` only.
 
 Visual checks render the index, editor, and embed views at 480x800, 768x1024,
 and 1920x1080:
@@ -140,10 +154,11 @@ UI changes must preserve:
 registers routes and views and publishes the `MenuEntry` and `Settings` hooks.
 Routes live in `routes/web.php`; that file is the authoritative route list.
 
-Read endpoints are open to any authenticated LibreNMS user. Every mutation
-endpoint requires an administrator. The shared `AdminCheck` trait
-(`src/AdminCheck.php`) checks `hasGlobalAdmin()`, `isAdmin()`, or `level >= 10`.
-Use it in new write endpoints:
+Follow the [route access rules](docs/API.md#auth-tiers). Any logged-in user
+can view maps and toggle personal favorites. Use the shared `AdminCheck` trait
+for other writes and for privileged reads such as device lookups, version
+history and diagnostics. It accepts `hasGlobalAdmin()`, `isAdmin()`,
+`level >= 10` or `hasRole('admin')`.
 
 ```php
 use LibreNMS\Plugins\WeathermapNG\AdminCheck;
@@ -160,8 +175,7 @@ class MyController extends Controller
 }
 ```
 
-`requireAdmin()` aborts with 403 for non-admins. Read-only endpoints do not need
-the guard.
+`requireAdmin()` aborts with HTTP 403 for non-admins.
 
 ## Pull requests
 
@@ -181,8 +195,8 @@ CI runs these workflows:
 | Workflow | Coverage |
 |----------|----------|
 | [CI](.github/workflows/ci.yml) | PHP lint, version metadata, PHPUnit on PHP 8.2/8.3/8.4, PHPUnit in the LibreNMS image, security scan, docs validation |
-| [Embed Authentication](.github/workflows/embed-auth.yml) | LibreNMS HTTP/browser regression, embed auth, favorites, version restore, Node suites, screenshot comparison |
-| [Installation Tests](.github/workflows/installation-tests.yml) | Installer scripts, Compose validation, install/upgrade lifecycle |
+| [Embed Authentication](.github/workflows/embed-auth.yml) | LibreNMS HTTP/browser regression, embed auth, node labels, CLI listing and export, favorites, version restore, install lifecycle, Node suites and screenshots |
+| [Installation Tests](.github/workflows/installation-tests.yml) | Installer scripts, Compose validation, Composer registration, native VM upgrades and scheduled LibreNMS smoke tests |
 | [Release](.github/workflows/release.yml) | On `v*` tags: full suite, version metadata, changelog extraction, GitHub release and archives |
 
 ### Documentation rule
@@ -192,6 +206,8 @@ Update docs in the same pull request when behavior changes:
 | Change | Update |
 |--------|--------|
 | Routes, auth tiers, request/response shapes | [docs/API.md](docs/API.md) |
+| CLI commands, output or arguments | [docs/CLI.md](docs/CLI.md) |
+| Storage checks, moves and rollback | [docs/STORAGE.md](docs/STORAGE.md) |
 | Embed parameters, kiosk mode, live updates | [docs/EMBED.md](docs/EMBED.md) |
 | Install, upgrade, configuration, recovery | [docs/INSTALL.md](docs/INSTALL.md) |
 | User-facing additions and fixes | [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]` |
@@ -199,7 +215,8 @@ Update docs in the same pull request when behavior changes:
 | Release steps or gates | [RELEASE.md](RELEASE.md) |
 
 `just check-docs` verifies required files and install-guidance literals.
-`just test-js` runs `tests/docs-links-test.cjs`, which resolves repository
+With Node installed, both `just check-docs` and `just test-js` run
+`tests/docs-links-test.cjs`, which resolves repository
 links and heading anchors, including those in `CONTRIBUTING.md` and `RELEASE.md`.
 
 ## Project structure

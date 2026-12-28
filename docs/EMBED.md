@@ -31,7 +31,7 @@ A basic iframe:
 | `interval` | `weathermapng.client_refresh` (`60`) | Seconds between polls and between SSE frames. The server clamps SSE to 1–60. |
 | `max` | `300` | SSE stream lifetime in seconds before reconnect. The server clamps to 5–600. |
 | `graphs` | `1` | RRD graph popup on hover. `0` disables; always off in kiosk mode. |
-| `metrics` | `weathermapng.show_node_metrics` (`1`) | CPU, memory and ping metrics. `0` hides them. |
+| `metrics` | `weathermapng.show_node_metrics` (`1`) | Show CPU, memory, ping and any configured custom OID. `0` hides these readings. |
 | `nav` | `1` | Zoom buttons, wheel zoom, drag-pan, and double-click zoom. `0` disables all of them. |
 | `minz` | `0.5` | Minimum zoom level. |
 | `maxz` | `4` | Maximum zoom level. |
@@ -89,7 +89,10 @@ set it to `0` to turn off ping lookups while keeping CPU and memory.
 
 ## Custom OID metrics
 
-Select a device-backed node in the editor and expand **Custom OID metric**.
+**Unreleased on `main`.** This control is absent from v1.19.0.
+
+As an administrator, select a device-backed node in the editor and expand
+**Custom OID metric**.
 Pick a reading already collected for that device. The label and units start
 with the LibreNMS description and unit. Set a positive multiplier if needed,
 then save the map. For example, use `0.001` and `kW` to display watts as
@@ -102,9 +105,10 @@ multiplier or conversion. A counter shows its stored total, not a rate.
 
 Readings disappear on the next refresh if missing, future-dated or older
 than 15 minutes. Set `weathermapng.custom_oid_max_age` in seconds to adjust
-the limit, or use `0` to turn off lookups. Freshness uses the LibreNMS row's
-`lastupdate`. Edits can refresh that timestamp, and some pollers store zero
-on an invalid reply. The map displays a stored zero as zero.
+the limit, or use `0` to skip fetching values for display. The editor can
+still list available OIDs. Freshness uses the LibreNMS row's `lastupdate`.
+Edits can refresh that timestamp, and some pollers store zero on an invalid
+reply. The map displays a stored zero as zero.
 
 ## Exports
 
@@ -122,16 +126,16 @@ viewport. All rendering stays in the browser.
   a 2×2 or 3×3 grid of pages in reading order. Allow pop-ups, then click
   **Print / Save as PDF** in the preview and select a printer or PDF destination.
 
-These static exports omit background images, animation, CPU/memory and ping lines and
-interactive controls. To capture the live overlay and background, use the
-embed toolbar's quick **Export PNG** button.
+Static exports omit background images, animation, interactive controls and
+node readings (CPU, memory, ping and custom OIDs). To capture the live
+overlay and background, use the embed toolbar's quick **Export PNG** button.
 
 ### Quick downloads in the embed toolbar
 
 | Export | Content | Filename |
 |--------|---------|----------|
 | PNG | The visible viewport: background, map, labels, and flow particles at the current zoom/pan. | `weathermap-<mapId>.png` |
-| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, Σ traffic when live values exist, and link labels. No animation, CPU/MEM or ping lines, minimap, or current zoom. | `weathermap-<mapId>.svg` |
+| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, Σ traffic when live values exist, and link labels. Omits animation, node readings, minimap and current zoom. | `weathermap-<mapId>.svg` |
 
 The SVG is a self-contained document: `viewBox` matches the map dimensions, the
 background rect uses `map.background`, and there are no external assets,
@@ -155,9 +159,9 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
   apply on top of this budget.
 - **Zoomed-out labels.** Below zoom `0.6`, nodes keep their name but drop the
-  Σ traffic, CPU/MEM and ping lines. Link labels are unaffected; zoom in to restore
-  them.
-- **`?metrics=0`.** Hides CPU/MEM and ping labels and ping tooltips. Node names and traffic totals stay visible.
+  Σ traffic, CPU/MEM, ping and custom OID lines. Link labels stay visible.
+- **`?metrics=0`.** Hides CPU/MEM, ping and custom OID labels, plus ping and
+  custom OID readings in tooltips. Node names and traffic totals stay visible.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles
   start disabled and dash-animation offsets stop advancing. Use the Flow button
   to enable them. The map stays fully readable.
@@ -192,7 +196,7 @@ crumb in the root-to-current chain is clickable except the last.
 ## Embed API token auth
 
 External systems that cannot hold a browser session can use a static token.
-Set it in the LibreNMS `.env`:
+Set it in the LibreNMS `.env` or the [persistent Docker environment](INSTALL.md#docker-persistent-environment).
 
 ```bash
 WEATHERMAPNG_EMBED_TOKEN=<random-secret>
@@ -239,8 +243,8 @@ Use a **Text** panel with raw HTML containing the iframe:
         width="100%" height="500" frameborder="0"></iframe>
 ```
 
-`kiosk=1` removes the viewer chrome; `target=self` keeps click-through inside
-the panel. Grafana Text panels render raw HTML, so no plugin is required. If
+`kiosk=1` removes the viewer chrome. `target=self` keeps click-through inside
+the panel. Confirm that the panel permits iframes. If
 Grafana is served from a different origin, the LibreNMS host must allow frame
 embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 
@@ -253,7 +257,8 @@ embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 | `401` on the embed URL | Token mismatch; the environment may still hold an old value. |
 | Traffic never updates | Reverse proxy buffering blocks SSE; try `?sse=0&interval=30`. |
 | Graph popups never appear | `graphs=0`, kiosk mode, or an anonymous token request (RRD needs a session). |
-| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic, CPU/MEM and ping lines. |
+| Secondary labels disappear | Zoom in to `0.6` or above to restore the traffic total and node readings. |
+| Custom OID missing on `main` | Check the device association, active OID, saved selection, sample age and `metrics` setting. Hover over the node to check the reading when zoomed out. |
 | Flow animation missing | The map has over 1500 links (flow is skipped), Flow is off, or reduced motion is set. |
 | Map appears small with margins | The viewer fits the map at scale ≤1 and centers it; match the iframe aspect ratio to the map. |
 

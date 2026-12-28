@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use `./bin/check-update.php --json` for a read-only version comparison in
   monitoring jobs. The default human-readable output is unchanged.
 
+### Changed
+
+- [Listing maps](docs/CLI.md#list-maps) counts nodes and links in SQL, so
+  large inventories no longer load every node and link into PHP.
+
 ### Fixed
 
 - Applying a node edit keeps the saved interface even if the port list is

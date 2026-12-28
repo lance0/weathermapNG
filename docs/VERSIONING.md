@@ -26,18 +26,20 @@ These sources must agree on every release:
 
 | Source | Requirement |
 |--------|-------------|
-| `VERSION` | Canonical version string, one line, for example `1.17.1`. |
+| `VERSION` | Canonical version string, one line, for example `1.19.0`. |
 | `composer.json` | The `"version"` field equals `VERSION` exactly. |
 | `CHANGELOG.md` | Contains `## [<version>] - <YYYY-MM-DD>` for the release. |
 | `README.md` | Version badge and tagged install example match the release. |
+| `docs/INSTALL.md` | Stable release and tagged install and upgrade commands match the release. |
 | `ROADMAP.md` | Header states the current release; the status heading matches it. |
 | Git tag | `v<version>` matches `VERSION`. |
 
 `just release-bump v<version>` writes `VERSION`, `composer.json`, the README
 version badge, the ROADMAP last-reviewed line, and the `## Current Status`
-heading. It does not write the changelog entry or update the README install
-example. `just check-metadata` validates `VERSION`, `composer.json`, and the
-presence of the changelog section; the remaining entries are reviewed by hand.
+heading. Update the ROADMAP current release line, changelog and tagged
+commands in both guides by hand. Follow the [release checklist](../RELEASE.md#1-pre-release-validation-flow)
+for the remaining edits. `just check-metadata` checks `VERSION`, `composer.json`
+and the presence of the changelog section.
 
 ## Map version data model
 
@@ -182,4 +184,5 @@ These are not scheduled:
 - Use clear names such as `before-core-rack-rework` or `wan-cleanup-2026-05`.
 - Add descriptions for changes that affect production dashboards.
 - Export map versions before risky maintenance.
-- Keep database backups that include `wmng_map_versions`.
+- Include `wmng_map_versions` in database backups. With separate map storage,
+  [back up and restore the pair](STORAGE.md#back-up-and-restore-a-pair).

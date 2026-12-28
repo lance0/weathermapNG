@@ -8,7 +8,7 @@ in [INSTALL.md](INSTALL.md).
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
-| `/plugin/WeathermapNG/health` | Public | Database reachability as a boolean; `503` when unhealthy. |
+| `/plugin/WeathermapNG/health` | Public | Database connectivity. Returns `healthy` or `unhealthy` in `status` and `503` on failure. |
 | `/plugin/WeathermapNG/ready` | Public | Database connectivity plus a present output directory; `503` when not ready. |
 | `/plugin/WeathermapNG/live` | Public | Process liveness only; no dependency checks. |
 | `/plugin/WeathermapNG/health/stats` | Admin | Map, node, and link counts, database size, cache information. |
@@ -26,7 +26,9 @@ curl -f https://librenms.example.com/plugin/WeathermapNG/live
 
 The three probes are intentionally unauthenticated so external health checks can
 reach them. They expose no version, path, filesystem, or configuration details.
-Details and response shapes are in the [API reference](API.md#health-and-metrics-routes).
+A green probe alone cannot confirm that map tables are accessible. Pair it
+with the storage and deployment checks below, especially after a move.
+See the [API reference](API.md#health-and-metrics-routes) for response fields.
 
 ## Verification checklist
 
@@ -44,8 +46,10 @@ Run after install or upgrade:
 7. As the runtime user in the plugin checkout, run
    `LIBRENMS_PATH=/opt/librenms php verify-deployment.php --json` and confirm
    every reported check is `ok`.
-8. From the LibreNMS directory, run `./lnms weathermapng:storage` and
-   `php validate.php -g database`. Shared storage can produce extra-table
+8. From the LibreNMS directory, run `./lnms weathermapng:storage`. Compare the
+   database and six row counts with the expected inventory. Check map names and
+   topology counts with [`./lnms weathermapng:list-maps`](CLI.md#list-maps).
+   Run `php validate.php -g database`. Shared storage can produce extra-table
    warnings for `wmng_*`. Answer **n** to avoid deleting map data. With
    [separate storage](STORAGE.md), investigate any remaining map table warnings
    before making changes.
@@ -81,7 +85,7 @@ endpoints separately from any background job.
 ### Diagnostics
 
 When investigating rendering complaints such as "dots are off the line" or
-misaligned particles, append a query parameter to any map or embed URL:
+misaligned particles, append a query parameter to the embed URL:
 
 - `?debugDots=1` draws a magenta cross at each particle position and shows a
   transform readout (scale, ox, oy, dpr) in the top-left corner.
@@ -123,7 +127,7 @@ anything else aborts with `403`.
 | Public probe | Unauthenticated | `/health`, `/ready`, `/live`. |
 | Authenticated read | Any LibreNMS user | Map index, editor, view, embed, JSON, live data, SSE, export, and template list/show. |
 | Per-user write | Any authenticated user | Favorite toggle on `/map/{map}/favorite`. |
-| Admin read | Administrator | Device and port lookups, map version endpoints, `health/detailed`, `health/stats`, `metrics`, and `diagnostics`. |
+| Admin read | Administrator | Device, port and custom OID lookups, map version endpoints, `health/detailed`, `health/stats`, `metrics`, and `diagnostics`. |
 | Admin write | Administrator | Map, node, and link create/update/delete, full-map save, import, auto-discovery, template mutations, creating a map from a template, and the install runner. |
 | Embed token | Bearer token or `?token=` | `/embed/{map}`, `/api/maps/{map}/json`, `/api/maps/{map}/live`, and `/api/maps/{map}/sse`. Tokens authorize nothing else. |
 

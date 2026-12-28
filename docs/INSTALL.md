@@ -22,6 +22,8 @@ unreleased changes after it.
 - [Docker stable installation](#docker-stable-installation)
 - [Configuration and precedence](#configuration-and-precedence)
 - [Updating](#updating)
+  - [JSON output for monitoring](#json-output-for-monitoring) (unreleased)
+  - [Upgrade steps](#upgrade-steps)
 - [Diagnostics and targeted recovery](#diagnostics-and-targeted-recovery)
   - [Composer sees an old plugin version](#composer-sees-an-old-plugin-version)
 - [Backup and recovery](#backup-and-recovery)
@@ -35,7 +37,7 @@ unreleased changes after it.
 | Database | An initialized LibreNMS MySQL/MariaDB installation. |
 | LibreNMS | The v2 Composer-discovered plugin model, with `lnms` and `artisan` available from the installation root. |
 | Composer | Runs as the LibreNMS runtime user and manages that user's global repository configuration. |
-| `flock` | Linux `flock`, normally supplied by `util-linux`. Installers refuse to run without it. |
+| Installer locking | Linux with `flock` (usually from `util-linux`) and `/proc/self/fd` for passing locks between installer steps. |
 | RRD access | The runtime user can read LibreNMS's configured RRD directory for live traffic. |
 | Writable checkout | The parent plugin directory lets the runtime user create the checkout, and the checkout itself is writable during installation. |
 | Runtime user and home | Install and update as the LibreNMS user with that user's normal home. `sudo -u librenms -H bash` selects it. |
@@ -122,25 +124,27 @@ devices and ports in the editor. Canceling creates no data. **Browse Templates**
 
 ## Docker stable installation
 
-From a host checkout of the selected release:
+Clone the selected release on the host. Before starting the app, configure
+the database credentials, exposed port and image version in the Compose file.
 
 ```bash
 git clone --branch v1.19.0 --depth 1 https://github.com/lance0/weathermapNG.git WeathermapNG
 cd WeathermapNG
+# Review docker-compose.simple.yml before continuing.
 # Match ownership to PUID/PGID in the Compose file (defaults: 1000:1000).
 sudo chown -R 1000:1000 .
 docker compose -f docker-compose.simple.yml up -d db redis librenms
 docker compose -f docker-compose.simple.yml logs -f librenms
 ```
 
-- Customize the supplied database credentials, exposed port, and image version
-  for your environment before starting.
 - `docker-compose.simple.yml` and `docker-compose.dev.yml` run from the checkout
   root. `docker-compose.dev.yml` supplies test-only environment values.
 - `docker-compose.example.yml` belongs in the **parent** directory and mounts
   `./WeathermapNG` plus its hook. It keeps its MariaDB 10.5 image,
   `librenms_password` example credentials, and `librenms_db`/`librenms_rrd`/
-  `librenms_logs` volumes, with `/data` persisted separately.
+  `librenms_logs` volumes, with `/data` persisted separately. MariaDB 10.5
+  supports shared storage only. Check the [separate storage requirements](STORAGE.md#prepare-once)
+  before planning a move.
 - Preserve the original Compose project/volume mapping when upgrading an existing
   example deployment. Switching to simple/dev is not an interchangeable
   invocation.
@@ -242,6 +246,18 @@ The check reads local metadata and makes one public HTTPS request to
 and makes no changes. It checks version numbers only. A match does not verify
 local edits, the deployed code or the running web process.
 
+Both output modes use exit code `0` for a successful comparison (including
+when an update is available), `1` for an unavailable result and `2` for invalid
+arguments. If the script is missing or PHP cannot reach GitHub, review the
+[latest release](https://github.com/lance0/weathermapNG/releases/latest)
+and follow the [upgrade steps](#upgrade-steps).
+
+### JSON output for monitoring
+
+**Unreleased on `main`.** The v1.19.0 checker accepts no output flags.
+Run `./bin/check-update.php --help` to see whether the installed copy supports
+`--json`.
+
 For monitoring, run `./bin/check-update.php --json`. A successful check prints
 one JSON object on stdout. The `status` field is `update_available`, `current`
 or `ahead`. The last means the local version is newer than the latest stable
@@ -256,14 +272,11 @@ JSON mode skips Git inspection and upgrade commands. A failed check writes a
 diagnostic to stderr and leaves stdout empty. Check the exit status before
 reading the result.
 
-Exit status is 0 for a successful comparison, 1 for an unavailable result and
-2 for invalid arguments. If the script is missing on an older release or PHP
-cannot reach GitHub, review the
-[latest release](https://github.com/lance0/weathermapNG/releases/latest)
-and follow the steps below.
+### Upgrade steps
 
-Back up first as described below. A LibreNMS update and a plugin upgrade are
-separate operations:
+[Back up first](#backup-and-recovery). If map storage is separate, include
+[both databases](STORAGE.md#back-up-and-restore-a-pair). A LibreNMS update and
+a plugin upgrade are separate operations.
 
 - LibreNMS's native daily updater resets root Composer files and restores plugin
   requirements from `composer.plugins.json`, using the runtime user's global path
@@ -503,6 +516,8 @@ OS recovery mechanism.
 
 ## Testing and qualification
 
+- For the v1.19.0 test environment and database requirements, see the
+  [compatibility table](DEPLOYMENT.md#compatibility).
 - The v1.17.1 container path was qualified against LibreNMS 26.11.0 on the
   official image digest `sha256:5c630444fb305d3f45a7855d33c5eb73a61449aed4b6bc6c2dcd99651f727515`,
   which initializes the database in the s6 `config` oneshot. A fresh database

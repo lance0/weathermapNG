@@ -59,7 +59,6 @@ Docker, packaged installs, upgrades, and recovery are covered in the
 
 - **Live traffic**: RRD-backed bandwidth per link with animated flow,
   percent/in/out/sum metrics, CPU/memory overlays,
-  [custom OID readings](docs/EMBED.md#custom-oid-metrics),
   [ping latency and packet loss](docs/EMBED.md#ping-latency-and-packet-loss),
   severity-colored alert badges, and RRD graph hover on nodes and links.
 - **Editor**: 3-panel toolbox, canvas, and properties layout with undo/redo,
@@ -79,8 +78,13 @@ Docker, packaged installs, upgrades, and recovery are covered in the
 - **Operations**: public health, readiness, and liveness probes, an admin
   diagnostics page, and render debug overlays.
 
-Reads are open to any authenticated LibreNMS user. Every mutation requires an
-administrator, except toggling your own favorite.
+Any logged-in LibreNMS user can view maps and manage personal favorites.
+Editing maps, running lookups and accessing version history or detailed
+diagnostics require an administrator. See [access by route](docs/API.md#auth-tiers).
+
+**Unreleased on `main`** — [custom OID readings](docs/EMBED.md#custom-oid-metrics)
+and [JSON update checks](docs/INSTALL.md#json-output-for-monitoring) are available
+for testing. The quick start installs the latest stable release.
 
 ## Tasks
 
@@ -89,6 +93,7 @@ administrator, except toggling your own favorite.
 | Install, upgrade, or recover | [Installation](docs/INSTALL.md) · [Updating](#updating) |
 | LibreNMS offers to drop `wmng_*` tables | Answer **n**. See [optional separate storage](docs/STORAGE.md). |
 | Embed a map or run a NOC wall | [Embed viewer](docs/EMBED.md) |
+| List, export or create maps from the shell | [CLI commands](docs/CLI.md) |
 | Call a route from a script | [API reference](docs/API.md) |
 | Check production readiness | [Deployment](docs/DEPLOYMENT.md) · [Diagnostics](docs/INSTALL.md#diagnostics-and-targeted-recovery) |
 | Tune large maps | [Performance notes](docs/PERFORMANCE.md) |
@@ -107,8 +112,8 @@ administrator, except toggling your own favorite.
 | Host | Linux `flock` (util-linux) for installer locking; checkout writable by the runtime user |
 
 Newer LibreNMS releases can raise the PHP minimum above 8.2. Follow the
-requirement of the LibreNMS version you run. CI covers PHP 8.2, 8.3, and 8.4
-against a LibreNMS Docker image.
+requirement of the LibreNMS version you run. CI runs PHPUnit on PHP 8.2, 8.3 and 8.4
+and separately in the LibreNMS Docker image.
 
 ## Documentation
 
@@ -118,6 +123,8 @@ the task above. Main pages:
 | Page | Scope |
 |------|-------|
 | [Installation](docs/INSTALL.md) | Native and Docker install, configuration, upgrades, diagnostics, backup and recovery. |
+| [CLI](docs/CLI.md) | List, export, create and populate maps from LibreNMS. |
+| [Map storage](docs/STORAGE.md) | Preview a move, manage separate storage and restore paired backups. |
 | [API](docs/API.md) | Every route with method, auth tier, and payload shape. |
 | [Embed viewer](docs/EMBED.md) | Iframe parameters, kiosk mode, token auth, export. |
 | [Deployment](docs/DEPLOYMENT.md) | Probes, verification checklist, optional poller, security notes, compatibility. |

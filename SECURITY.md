@@ -12,10 +12,8 @@ Do not open a public issue for a security problem.
 
 Only the latest release receives security fixes. `main` contains unreleased work and is not a supported production target.
 
-| Version | Supported |
-|---------|-----------|
-| 1.17.x  | Yes |
-| < 1.17  | No |
+Check the [latest stable release](https://github.com/lance0/weathermapNG/releases/latest)
+and follow the [upgrade guide](docs/INSTALL.md#updating).
 
 ## Scope
 
@@ -31,8 +29,8 @@ Out of scope: vulnerabilities in LibreNMS itself, the LibreNMS Docker image, or 
 
 ## Security model
 
-- All routes sit under LibreNMS `web` + `auth`, except the three public probes (`/health`, `/ready`, `/live`).
-- Mutations and operational detail endpoints require a LibreNMS administrator; reads are available to authenticated users because the plugin has no per-map ownership model.
+- The three public probes (`/health`, `/ready`, `/live`) require no login. Other routes use the LibreNMS session unless a supported read route accepts an embed token.
+- Any authenticated user can view all maps. Map changes, device lookups, version history, installation and detailed diagnostics require a LibreNMS administrator.
 - Per-user map favorites are the one non-admin mutation: they change only the caller's own row.
 - An embed token (`WEATHERMAPNG_EMBED_TOKEN`) authorizes only the embed, JSON, live, and SSE read routes.
 - Do not expose the plugin checkout's `output/` directory, configuration overrides, or logs as static content.

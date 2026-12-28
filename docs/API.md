@@ -3,8 +3,9 @@
 Every HTTP route the plugin registers, the auth tier that guards it, and the
 request/response shapes used by the editor, embed viewer, and CLI.
 
-The tables below match `routes/web.php` (47 routes). If routes are missing,
-rerun package discovery from the LibreNMS root and check the list:
+The tables cover all 48 routes in [routes/web.php](../routes/web.php) on
+`main`. The v1.19.0 release has 47 routes and omits the custom OID lookup.
+Check the installed routes from the LibreNMS root.
 
 ```bash
 cd /opt/librenms
@@ -39,7 +40,7 @@ routes require admin except the per-user [favorite toggle](#favorites).
 | [Nodes](#nodes) | 4 | Admin |
 | [Links](#links) | 4 | Admin |
 | [Favorites](#favorites) | 1 | Session |
-| [Lookups](#lookups) | 2 | Admin |
+| [Lookups](#lookups) | 3 | Admin |
 | [Templates](#templates) | 6 | Session reads, admin writes |
 | [Versions](#versions) | 7 | Admin |
 | [Export and import](#export-and-import) | 2 | Session export, admin import |
@@ -146,9 +147,9 @@ update time. LibreNMS can retain individual values across failed checks.
 At 100% loss, `latency_ms` is null even if a prior RTT remains stored.
 See [ping display and configuration](EMBED.md#ping-latency-and-packet-loss).
 
-A node can optionally store `meta.custom_oid` as
+**Unreleased on `main`.** A node can store `meta.custom_oid` as
 `{"id":42,"label":"Power","unit":"kW","scale":0.001}`. Use a positive integer
-LibreNMS custom OID ID belonging to that device, a label up to 40 characters,
+ID for a LibreNMS custom OID on that device, a nonblank label up to 40 characters,
 optional units up to 20 characters and a positive multiplier (default `1`).
 The initial viewer, live JSON and SSE include `metrics.custom_oid` as
 `{"label":"Power","unit":"kW","value":1.25}` only for a usable reading.
@@ -225,8 +226,9 @@ editor, the embed view, and the SVG export:
 
 `POST /api/maps/{map}/save` and import normalize those keys: hex colors are
 lowercased, the four shape names are accepted, `size` must be numeric 6–40, and
-invalid values are dropped rather than defaulted. Every other `meta` key
-(`sub_map_id`, `interface_id`, `tooltip`) is preserved. The editor's node
+invalid values are dropped. On `main`, malformed `custom_oid` mappings are
+also dropped. Unrelated keys such as `sub_map_id`, `interface_id` and
+`tooltip` are preserved. The editor's node
 sidebar edits the same fields and offers `Apply style to all selected` for a
 multi-node selection.
 
@@ -414,12 +416,15 @@ counts for the whole page in two batched queries.
 |--------|------|------|---------|
 | `GET` | `/plugin/WeathermapNG/api/devices` | Admin | Device list or autocomplete. |
 | `GET` | `/plugin/WeathermapNG/api/device/{id}/ports` | Admin | Ports for one device. |
-| `GET` | `/plugin/WeathermapNG/api/device/{id}/custom-oids` | Admin | Active custom OIDs for one device, as an array of `id`, `label`, `unit` and `type` objects. |
+| `GET` | `/plugin/WeathermapNG/api/device/{id}/custom-oids` | Admin | Unreleased on `main`. Active custom OIDs for one device, as an array of `id`, `label`, `unit` and `type` objects. |
 
-Both accept `?q=` (device hostname or `sysName` for the first, port name or
-`ifIndex` for the second; case-insensitive substring). Device autocomplete
-returns nothing for queries shorter than two characters. Port responses are
-`{"device_id": 42, "ports": [ ... ]}`.
+- Devices without a search term return the device list. A nonempty `?q=`
+  searches hostname and `sysName`. A single character returns no matches.
+- Ports accept `?q=` to filter by `ifName` or `ifIndex`. The response is
+  `{"device_id":42,"ports":[...]}`.
+- The custom OID lookup takes a device ID only. It returns an empty array if
+  no active OIDs match or the LibreNMS schema lacks the required columns.
+  See [custom OID metrics](EMBED.md#custom-oid-metrics) for display rules.
 
 ## Templates
 
@@ -462,27 +467,19 @@ Comparison of versions from different maps returns `422`.
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| `GET` | `/plugin/WeathermapNG/api/maps/{map}/export` | Session | Export as JSON (default) or legacy `.conf`. |
+| `GET` | `/plugin/WeathermapNG/api/maps/{map}/export` | Session | Download map JSON. For legacy `.conf`, use [CLI export](CLI.md#export-one-map). |
 | `POST` | `/plugin/WeathermapNG/api/import` | Admin | Import a `.json` or `.conf` file. |
 
 Export sets an attachment filename based on the map name:
 
 - `?format=json` returns the [map JSON payload](#map-json-payload) with
   `Content-Disposition: attachment; filename="<name>.json"`.
-- `?format=conf` returns legacy PHP Weathermap text as `text/plain;
-  charset=UTF-8` with a `.conf` filename.
+- `?format=conf` fails on v1.19.0 and `main` due to a
+  [response type mismatch](../KNOWN_ISSUES.md#legacy-export-over-http).
 
-The same export is available from the CLI:
-
-```bash
-php artisan weathermapng:export 1 --format=conf
-php artisan weathermapng:export 1 --format=json --output=map.json
-```
-
-Use a positive integer map ID. An invalid ID fails before opening the
-destination. CLI JSON and legacy exports preserve literal map text, including
-strings that resemble console formatting tags. Redirecting stdout adds a
-final newline compared with `--output`.
+For shell access, see [list maps](CLI.md#list-maps) and
+[export one map](CLI.md#export-one-map). CLI output to stdout adds a final
+newline compared with `--output`.
 
 Import is a multipart upload:
 
