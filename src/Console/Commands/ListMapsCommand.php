@@ -14,7 +14,7 @@ class ListMapsCommand extends Command
 
     public function handle(): int
     {
-        $maps = Map::with(['nodes', 'links'])->get();
+        $maps = Map::withCount(['nodes', 'links'])->get();
 
         $format = $this->option('format');
 
@@ -27,8 +27,8 @@ class ListMapsCommand extends Command
                 'height' => $map->height,
                 'background' => $map->background,
                 'tags' => $map->tags,
-                'nodes' => $map->nodes->count(),
-                'links' => $map->links->count(),
+                'nodes' => (int) $map->nodes_count,
+                'links' => (int) $map->links_count,
                 'updated_at' => $map->updated_at?->toIso8601String(),
             ])->toArray();
 
@@ -41,8 +41,8 @@ class ListMapsCommand extends Command
             $map->id,
             $map->name,
             $map->title,
-            $map->nodes->count(),
-            $map->links->count(),
+            (int) $map->nodes_count,
+            (int) $map->links_count,
             $map->updated_at?->diffForHumans() ?? '—',
         ])->toArray();
 

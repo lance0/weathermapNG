@@ -58,6 +58,10 @@ Shipped:
 - Particle budget tiers above 150 and 300 links (1500-particle cap) and
   secondary-label hiding below 0.6 zoom
 
+Unreleased on `main`:
+
+- [Custom OID readings](docs/EMBED.md#custom-oid-metrics) on device-backed nodes.
+
 The next phase focuses on historical playback, saved views and scheduled reports.
 
 ## Roadmap principles
@@ -91,8 +95,8 @@ Everything in this section is unshipped. Items move to
 - [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
 - [ ] **Scheduled reports** — daily/weekly snapshots, email delivery, and
   PDF/PNG generation for NOC walls, extending `bin/map-poller.php`.
-- [ ] **Direct path metrics and custom OIDs** — require a known measurement
-  source for each path and reuse existing LibreNMS collection.
+- [ ] **Direct path metrics** — require a known measurement source for each
+  path and reuse existing LibreNMS collection.
 
 ### Long term
 

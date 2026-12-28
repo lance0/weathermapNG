@@ -58,8 +58,10 @@ Docker, packaged installs, upgrades, and recovery are covered in the
 ## What you get
 
 - **Live traffic**: RRD-backed bandwidth per link with animated flow,
-  percent/in/out/sum metrics, CPU/memory overlays, [ping latency and packet loss](docs/EMBED.md#ping-latency-and-packet-loss), severity-colored alert
-  badges, and RRD graph hover on nodes and links.
+  percent/in/out/sum metrics, CPU/memory overlays,
+  [custom OID readings](docs/EMBED.md#custom-oid-metrics),
+  [ping latency and packet loss](docs/EMBED.md#ping-latency-and-packet-loss),
+  severity-colored alert badges, and RRD graph hover on nodes and links.
 - **Editor**: 3-panel toolbox, canvas, and properties layout with undo/redo,
   grid snap, zoom/pan/minimap, and keyboard shortcuts. Per-node style overrides
   (fill, label color, shape, size) apply to a multi-selection, and icon-only
