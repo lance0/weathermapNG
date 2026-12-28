@@ -476,7 +476,13 @@ The same export is available from the CLI:
 
 ```bash
 php artisan weathermapng:export 1 --format=conf
+php artisan weathermapng:export 1 --format=json --output=map.json
 ```
+
+Use a positive integer map ID. An invalid ID fails before opening the
+destination. CLI JSON and legacy exports preserve literal map text, including
+strings that resemble console formatting tags. Redirecting stdout adds a
+final newline compared with `--output`.
 
 Import is a multipart upload:
 
