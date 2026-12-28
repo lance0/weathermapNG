@@ -29,7 +29,7 @@ final class UpdateCheckTest extends TestCase
         rmdir($this->root);
     }
 
-    private function report(string $tag = 'v1.10.0', array $overrides = []): string
+    private function report(string $tag = 'v1.10.0', array $overrides = [], bool $json = false): string
     {
         $tag = $overrides['tag_name'] ?? $tag;
 
@@ -38,7 +38,7 @@ final class UpdateCheckTest extends TestCase
             'draft' => false,
             'prerelease' => false,
             'html_url' => 'https://github.com/lance0/weathermapNG/releases/tag/' . $tag,
-        ]));
+        ]), $json);
     }
 
     public function test_archive_and_version_comparison(): void
@@ -52,6 +52,26 @@ final class UpdateCheckTest extends TestCase
         $this->assertStringNotContainsString('git checkout', $report);
         $this->assertStringContainsString('Version numbers match', $this->report('v1.9.0'));
         $this->assertStringContainsString('Local version is newer', $this->report('v1.8.9'));
+    }
+
+    public function test_json_is_one_machine_readable_record_without_commands(): void
+    {
+        foreach (['1.10.0' => 'update_available', '1.9.0' => 'current', '1.8.9' => 'ahead'] as $latest => $status) {
+            $output = $this->report("v$latest", json: true);
+            $this->assertSame(1, substr_count($output, "\n"));
+            $this->assertSame([
+                'status' => $status,
+                'local_version' => '1.9.0',
+                'latest_version' => $latest,
+                'release_url' => "https://github.com/lance0/weathermapNG/releases/tag/v$latest",
+            ], json_decode($output, true, 512, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function test_json_rejects_unpublished_releases(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->report('v1.10.0', ['draft' => true], json: true);
     }
 
     public function test_only_a_detached_matching_tag_gets_release_checkout_instructions(): void
@@ -113,9 +133,16 @@ final class UpdateCheckTest extends TestCase
         $script = __DIR__ . '/../bin/check-update.php';
         $help = new Process([$script, '--help'], $this->root);
         $this->assertStringContainsString('Usage:', $help->mustRun()->getOutput());
-        $offline = new Process([PHP_BINARY, '-d', 'allow_url_fopen=0', $script], $this->root);
-        $this->assertSame(1, $offline->run());
-        $this->assertStringContainsString('GitHub release lookup failed', $offline->getErrorOutput());
-        $this->assertSame('', $offline->getOutput());
+        $this->assertStringContainsString('--json', $help->getOutput());
+        foreach ([[], ['--json']] as $args) {
+            $offline = new Process([PHP_BINARY, '-d', 'allow_url_fopen=0', $script, ...$args], $this->root);
+            $this->assertSame(1, $offline->run());
+            $this->assertStringContainsString('GitHub release lookup failed', $offline->getErrorOutput());
+            $this->assertSame('', $offline->getOutput());
+        }
+        $invalid = new Process([$script, '--json', '--help'], $this->root);
+        $this->assertSame(2, $invalid->run());
+        $this->assertSame('', $invalid->getOutput());
+        $this->assertStringContainsString('Usage:', $invalid->getErrorOutput());
     }
 }
