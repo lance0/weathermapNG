@@ -51,6 +51,9 @@ jobs:
       - name: Verify per-user favorites on MariaDB
         run: docker exec -u librenms librenms-dev php /opt/librenms/html/plugins/WeathermapNG/tests/integration_favorites_test.php
 
+      - name: Verify CLI map counts on MariaDB
+        run: docker exec -u librenms librenms-dev php /opt/librenms/html/plugins/WeathermapNG/tests/integration_list_maps_test.php
+
       - name: Qualify populated legacy schema upgrades in a scratch database
         run: bash tests/install-upgrade-test.sh
 
