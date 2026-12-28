@@ -5,6 +5,7 @@ namespace LibreNMS\Plugins\WeathermapNG\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use LibreNMS\Plugins\WeathermapNG\AdminCheck;
+use LibreNMS\Plugins\WeathermapNG\Services\CustomOidMetrics;
 use LibreNMS\Plugins\WeathermapNG\Services\DevicePortLookup;
 
 class LookupController
@@ -21,6 +22,13 @@ class LookupController
         }
 
         return response()->json($lookup->getAllDevices());
+    }
+
+    public function customOids(int $deviceId, CustomOidMetrics $metrics): JsonResponse
+    {
+        $this->requireAdmin();
+
+        return response()->json($metrics->choices($deviceId));
     }
 
     public function ports(int $deviceId, DevicePortLookup $lookup): JsonResponse

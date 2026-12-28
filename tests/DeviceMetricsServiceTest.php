@@ -3,6 +3,7 @@
 namespace LibreNMS\Plugins\WeathermapNG\Tests;
 
 use Carbon\CarbonImmutable;
+use LibreNMS\Plugins\WeathermapNG\Services\CustomOidMetrics;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
@@ -96,5 +97,67 @@ class DeviceMetricsServiceTest extends TestCase
         foreach ([3, 5, 6, 8, 9] as $id) {
             $this->assertSame(DeviceMetricsService::EMPTY_METRICS, $result[$id]);
         }
+    }
+
+    public function test_custom_oids_are_scoped_to_each_node_and_loaded_in_one_query(): void
+    {
+        $pdo = DB::connection()->getPdo();
+        $clock = static fn (?string $timestamp = null) => $timestamp === null ? time() : strtotime($timestamp);
+        if ($pdo instanceof \PDO\Sqlite) {
+            $pdo->createFunction('UNIX_TIMESTAMP', $clock);
+        } else {
+            $pdo->sqliteCreateFunction('UNIX_TIMESTAMP', $clock);
+        }
+        DB::statement('CREATE TABLE customoids (customoid_id INTEGER, device_id INTEGER,
+            customoid_passed INTEGER, customoid_deleted INTEGER, customoid_current REAL, lastupdate TEXT,
+            customoid_descr TEXT, customoid_unit TEXT, customoid_datatype TEXT)');
+        $nodes = [];
+        foreach ([
+            // OID id, device, value, age, passed, deleted
+            [1, 1, 1250, 10, 1, 0],
+            [2, 1, 0, 5, 1, 0],
+            [3, 2, 15, 4, 1, 0],
+            [4, 1, 15, 1200, 1, 0],
+            [5, 1, 15, -120, 1, 0],
+            [6, 1, 15, 10, 0, 0],
+            [7, 1, 15, 10, 1, 1],
+            [8, 1, null, 10, 1, 0],
+            [9, 1, 1e308, 10, 1, 0],
+        ] as [$id, $device, $value, $age, $passed, $deleted]) {
+            DB::table('customoids')->insert([
+                'customoid_id' => $id, 'device_id' => $device, 'customoid_current' => $value,
+                'lastupdate' => CarbonImmutable::now()->subSeconds($age),
+                'customoid_passed' => $passed, 'customoid_deleted' => $deleted,
+            ]);
+            $nodes[] = (object) ['id' => $id, 'device_id' => 1, 'meta' => [
+                'custom_oid' => ['id' => $id, 'label' => 'Power', 'unit' => 'W', 'scale' => $id === 9 ? 10 : 0.001],
+            ]];
+        }
+        $nodes[] = (object) ['id' => 10, 'device_id' => 1, 'meta' => ['custom_oid' => ['id' => 1, 'label' => 'Raw']]];
+        $nodes[] = (object) ['id' => 11, 'device_id' => 1, 'meta' => ['custom_oid' => ['id' => 99, 'label' => 'Gone']]];
+        $nodes[] = (object) ['id' => 12, 'device_id' => 1, 'meta' => ['custom_oid' => 'invalid']];
+
+        $choices = (new CustomOidMetrics())->choices(1);
+        $this->assertSame([1, 2, 4, 5, 8, 9], array_column($choices, 'id'));
+        $service = new DeviceDataService($this->createStub(PortUtilService::class), new DeviceMetricsService());
+        DB::enableQueryLog();
+        $result = $service->getNodeMetricsBatch($nodes);
+        $oidQueries = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], 'customoids'));
+        $this->assertCount(1, $oidQueries);
+        $this->assertSame(['label' => 'Power', 'unit' => 'W', 'value' => 1.25], $result[1]['custom_oid']);
+        $this->assertSame(0.0, $result[2]['custom_oid']['value']);
+        $this->assertSame(1250.0, $result[10]['custom_oid']['value']);
+        foreach ([3, 4, 5, 6, 7, 8, 9, 11, 12] as $id) {
+            $this->assertArrayNotHasKey('custom_oid', $result[$id]);
+            $this->assertSame(30.0, $result[$id]['cpu']);
+        }
+    }
+
+    public function test_missing_custom_oid_schema_preserves_device_metrics(): void
+    {
+        $node = (object) ['id' => 1, 'device_id' => 1, 'meta' => ['custom_oid' => ['id' => 7, 'label' => 'Fan']]];
+        $service = new DeviceDataService($this->createStub(PortUtilService::class), new DeviceMetricsService());
+        $this->assertSame([], (new CustomOidMetrics())->choices(1));
+        $this->assertSame((new DeviceMetricsService())->getDeviceMetrics(1), $service->getNodeMetricsBatch([$node])[1]);
     }
 }

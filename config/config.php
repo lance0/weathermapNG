@@ -46,6 +46,7 @@ return [
     'show_bandwidth' => true,           // Show bandwidth labels on embed viewer
     'show_percentages' => true,         // Show percentage labels on embed viewer
     'show_node_metrics' => true,        // Show CPU, memory and ping metrics on nodes
+    'custom_oid_max_age' => 900,        // Maximum age in seconds of a LibreNMS custom OID reading. Zero disables display.
     'ping_max_age' => 900,              // Seconds since the last LibreNMS ping update. Zero disables ping metrics.
     'debug' => env('WEATHERMAPNG_DEBUG', false), // Log per-endpoint traffic counters to the application log for diagnosing link utilization
     'security' => [

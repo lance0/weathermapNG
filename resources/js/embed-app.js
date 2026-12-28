@@ -561,6 +561,13 @@ function embedUrl(path) {
     }
 
     // These are independent ICMP readings from each device's LibreNMS poller.
+    function customOidLabel(metrics) {
+        const reading = metrics?.custom_oid;
+        if (!nodeMetricsEnabled || !Number.isFinite(reading?.value)) return '';
+        const value = Number(reading.value.toPrecision(6));
+        return (reading.label + ': ' + value + ' ' + reading.unit).trim();
+    }
+
     function pingLabel(metrics) {
         if (!nodeMetricsEnabled || !metrics) return '';
         const { latency_ms: rtt, packet_loss_pct: loss } = metrics;
@@ -752,6 +759,12 @@ function embedUrl(path) {
                 ctx.font = '10px Arial';
                 ctx.fillStyle = loss === 100 ? '#b42318' : loss > 0 ? '#995500' : '#495867';
                 ctx.fillText(ping, x, y + visualRadius + (hasUsage ? 38 : 26));
+            }
+            const custom = customOidLabel(node.metrics);
+            if (custom) {
+                ctx.font = '10px Arial';
+                ctx.fillStyle = '#495867';
+                ctx.fillText(custom, x, y + visualRadius + 26 + (hasUsage ? 12 : 0) + (ping ? 12 : 0));
             }
         }
 
@@ -1869,12 +1882,14 @@ function embedUrl(path) {
             const srcMap = { ports: 'ports', links: 'links', device: 'device', device_guess: 'device*', none: 'unknown' };
             const src = t.source ? (srcMap[t.source] || 'unknown') : 'unknown';
             const ping = pingLabel(n.metrics);
+            const custom = customOidLabel(n.metrics);
             tooltip.innerHTML = `${escapeHtml(n.label || n.id)}<br>` +
               `In: ${humanBits(t.in_bps ?? 0)}<br>` +
               `Out: ${humanBits(t.out_bps ?? 0)}<br>` +
               `Total (In + Out): ${humanBits(sum ?? 0)}<br>` +
               `<span style="opacity:0.75;">Source: ${src}</span>` +
               (ping ? `<br>Poller to device: ${escapeHtml(ping)}` : '') +
+              (custom ? `<br>${escapeHtml(custom)}` : '') +
               (n.alerts && n.alerts.count > 0
                 ? `<br><span style="color:#ffc107;">⚠ ${n.alerts.count} alert${n.alerts.count > 1 ? 's' : ''} (${n.alerts.severity || 'warning'})</span>`
                 : '');

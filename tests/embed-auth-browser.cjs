@@ -103,7 +103,7 @@ async function checkExports(page, id, editor) {
         $child->update(['parent_map_id' => $map->id]);
         Illuminate\\Support\\Facades\\DB::table(LibreNMS\\Plugins\\WeathermapNG\\Support\\MapStorage::table('wmng_maps'))->where('id', $child->id)->update(['width' => 1173, 'height' => 641]);
         $legacy = LibreNMS\\Plugins\\WeathermapNG\\Models\\Map::forceCreate(['name' => 'wmng-browser-' . $tag . '-legacy', 'width' => 1173, 'height' => 641, 'options' => ['background' => '#ffffff']]);
-        $a = LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $legacy->id, 'label' => 'Legacy A', 'x' => 100, 'y' => 150]);
+        $a = LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $legacy->id, 'meta' => ['interface_id' => 77], 'label' => 'Legacy A', 'x' => 100, 'y' => 150]);
         $b = LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $legacy->id, 'label' => 'Legacy B', 'x' => 200, 'y' => 150]);
         Illuminate\\Support\\Facades\\DB::table(LibreNMS\\Plugins\\WeathermapNG\\Support\\MapStorage::table('wmng_links'))->insert(['map_id' => $legacy->id, 'src_node_id' => $a->id, 'dst_node_id' => $b->id, 'bandwidth_bps' => 123456]);
         LibreNMS\\Plugins\\WeathermapNG\\Models\\Node::create(['map_id' => $map->id, 'label' => 'Browser fixture', 'x' => 100, 'y' => 100, 'meta' => ['sub_map_id' => $child->id]]);
@@ -119,10 +119,20 @@ async function checkExports(page, id, editor) {
             ]);
             $legacy->nodes()->where('label', $label)->update(['device_id' => $device]);
         }
-        echo json_encode(['devices' => $devices, 'map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
+        // A TIMESTAMP is displayed in the connection's time zone, which may differ from PHP.
+        Illuminate\\Support\\Facades\\DB::statement("SET time_zone = '+05:30'");
+        $oid = Illuminate\\Support\\Facades\\DB::table('customoids')->insertGetId([
+            'device_id' => $devices[0], 'customoid_descr' => 'Fan speed', 'customoid_unit' => 'rpm',
+            'customoid_passed' => 1, 'customoid_current' => 2500,
+        ]);
+        $reading = LibreNMS\\Plugins\\WeathermapNG\\Services\\CustomOidMetrics::forNodes([
+            (object) ['id' => 1, 'device_id' => $devices[0], 'meta' => ['custom_oid' => ['id' => $oid, 'label' => 'Fan']]],
+        ]);
+        echo json_encode(['reading' => $reading[1]['value'] ?? null, 'oid' => $oid, 'devices' => $devices, 'map' => $map->id, 'child' => $child->id, 'legacy' => $legacy->id, 'user' => $user->user_id, 'username' => $user->username, 'password' => $password, 'token' => config('weathermapng.security.embed_token')]);
     `));
     let browser;
     try {
+        assert.equal(fixture.reading, 2500, 'Fresh OID in a different SQL time zone');
         browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
         const context = await browser.newContext();
         const page = await context.newPage();
@@ -138,21 +148,19 @@ async function checkExports(page, id, editor) {
         ]);
         assert.ok(new URL(page.url()).pathname.endsWith(`/embed/${fixture.map}`));
         assert.equal((await page.goto(`${base}/plugin/WeathermapNG`)).status(), 200);
-        // Read the body as soon as the response arrives. Playwright can evict
-        // the network resource by the time a later navigation/await asks for
-        // it ("No resource with given identifier found").
-        const editorData = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/json`))
-            .then(async response => ({ status: response.status(), body: await response.json() }));
+        // Chromium can evict response bodies across navigation. Check the actual
+        // editor request and loaded graph, then read saved JSON through the API.
+        const editorData = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/json`));
         await page.goto(`${base}/plugin/WeathermapNG/editor/${fixture.child}`);
-        const editorResponse = await editorData;
-        assert.equal(editorResponse.status, 200);
-        assert.equal(editorResponse.body.id, fixture.child);
+        assert.equal((await editorData).status(), 200);
         await page.waitForFunction(() => window.WMNG?.EditorState?.mapDataLoaded);
-        assert.equal(await page.evaluate(() => WMNG.EditorState.nodes.length), 1);
+        assert.deepEqual(await page.evaluate(() => WMNG.EditorState.nodes.map(n => n.label)), ['Child fixture']);
         const saved = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.child}/save`));
         await page.locator('[onclick="saveMap()"]').click();
         assert.equal((await saved).status(), 200);
-        assert.equal((await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.child}/json`)).json()).nodes.length, 1);
+        const savedMap = await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.child}/json`)).json();
+        assert.equal(savedMap.id, fixture.child);
+        assert.deepEqual(savedMap.nodes.map(n => n.label), ['Child fixture']);
         console.log('PASS: browser login, index, editor JSON load, and save preserve map content');
 
         for (const [id, width, height] of [[fixture.legacy, 1173, 641], [fixture.child, 1013, 619]]) {
@@ -197,6 +205,34 @@ async function checkExports(page, id, editor) {
 
         await page.goto(`${base}/plugin/WeathermapNG/editor/${fixture.legacy}`);
         await page.waitForFunction(() => window.WMNG?.EditorState?.mapDataLoaded);
+        const openMetric = async () => {
+            await page.locator('.node-list-item').filter({ hasText: 'Legacy A' }).click();
+            await page.locator('#node-oid-panel summary').click();
+            await page.waitForFunction(() => !document.querySelector('#node-oid').disabled);
+        };
+        await openMetric();
+        await page.selectOption('#node-oid', String(fixture.oid));
+        assert.equal(await page.inputValue('#node-oid-label'), 'Fan speed');
+        assert.equal(await page.inputValue('#node-oid-unit'), 'rpm');
+        await page.fill('#node-oid-label', 'Fan <A>');
+        await page.fill('#node-oid-unit', 'krpm');
+        await page.fill('#node-oid-scale', '0.001');
+        const applied = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/node/'));
+        await page.getByRole('button', { name: 'Apply node changes' }).click();
+        assert.equal((await applied).status(), 200);
+        const persisted = await (await context.request.get(`${base}/plugin/WeathermapNG/api/maps/${fixture.legacy}/json`)).json();
+        const patched = persisted.nodes.find(node => node.label === 'Legacy A');
+        assert.equal(patched.meta.interface_id, 77, 'Applying a metric must preserve the saved interface');
+        assert.equal(patched.meta.custom_oid.id, fixture.oid);
+        const metricSave = page.waitForResponse(r => r.url().endsWith(`/api/maps/${fixture.legacy}/save`));
+        await page.locator('[onclick="saveMap()"]').click();
+        assert.equal((await metricSave).status(), 200);
+        await page.reload();
+        await page.waitForFunction(() => window.WMNG?.EditorState?.mapDataLoaded);
+        await openMetric();
+        assert.equal(await page.inputValue('#node-prop-interface'), '77');
+        assert.equal(await page.inputValue('#node-oid'), String(fixture.oid));
+        assert.equal(await page.inputValue('#node-oid-scale'), '0.001');
         await checkExports(page, fixture.legacy, true);
         await page.goto(`${base}/plugin/WeathermapNG/embed/${fixture.legacy}?sse=0`);
         await checkExports(page, fixture.legacy, false);
@@ -211,6 +247,10 @@ async function checkExports(page, id, editor) {
             return page.locator('#tooltip').innerText();
         };
         assert.match(await hover(100), /Poller to device: RTT 12.25 ms · Loss 0%/);
+        assert.match(await page.locator('#tooltip').innerText(), /Fan <A>: 2\.5 krpm/);
+        php(`Illuminate\\Support\\Facades\\DB::table('customoids')->where('customoid_id', ${fixture.oid})
+            ->update(['customoid_current' => 0]);`);
+        await page.waitForFunction(() => document.querySelector('#tooltip').innerText.includes('Fan <A>: 0 krpm'));
         const linkTooltip = await hover(150);
         assert.match(linkTooltip, /Legacy A: RTT 12.25 ms · Loss 0%/);
         assert.match(linkTooltip, /Legacy B: Loss 100%/);
@@ -225,14 +265,20 @@ async function checkExports(page, id, editor) {
         await page.waitForFunction(() => currentTransport === 'sse');
         assert.match(await hover(100), /RTT 12.25 ms · Loss 2.5%/);
         php(`Illuminate\\Support\\Facades\\DB::table('device_stats')->where('device_id', ${fixture.devices[0]})
-            ->update(['ping_last_timestamp' => now()->subHour()]);`);
-        await page.waitForFunction(() => mapData.nodes.every(n => n.metrics?.latency_ms === null));
+            ->update(['ping_last_timestamp' => now()->subHour()]);
+            Illuminate\\Support\\Facades\\DB::table('customoids')->where('customoid_id', ${fixture.oid})
+                ->update(['lastupdate' => now()->subHour()]);`);
+        await page.waitForFunction(() => mapData.nodes.every(n => n.metrics?.latency_ms === null && !n.metrics.custom_oid));
         assert.match(await tooltip.innerText(), /Legacy A/);
-        assert.doesNotMatch(await tooltip.innerText(), /Poller to device|Loss|RTT/);
+        assert.doesNotMatch(await tooltip.innerText(), /Poller to device|Loss|RTT|Fan <A>/);
+        console.log('PASS: custom OID picker, save/reload, scale, zero reading and expiry');
         assert.match(await hover(150), /Legacy B: Loss 100%/);
         await page.locator('#map-canvas').dispatchEvent('mouseleave');
         await tooltip.waitFor({ state: 'hidden' });
+        php(`Illuminate\\Support\\Facades\\DB::table('customoids')->where('customoid_id', ${fixture.oid})
+            ->update(['lastupdate' => now()]);`);
         await page.goto(pingUrl + '&metrics=0');
+        assert.doesNotMatch(await hover(100), /Fan <A>/);
         assert.doesNotMatch(await hover(150), /Poller to device|Loss|RTT/);
         console.log('PASS: initial ICMP stats, endpoint tooltips, total loss, polling, SSE expiry and metrics toggle');
 
@@ -289,6 +335,7 @@ async function checkExports(page, id, editor) {
                 $map->nodes()->delete();
                 $map->delete();
             }
+            Illuminate\\Support\\Facades\\DB::table('customoids')->where('customoid_id', ${fixture.oid})->delete();
             Illuminate\\Support\\Facades\\DB::table('devices')->whereIn('device_id', [${fixture.devices.join(',')}])->delete();
             App\\Models\\User::findOrFail(${fixture.user})->delete();
         `);

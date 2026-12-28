@@ -372,11 +372,25 @@
                     </div>
                 </div>
                 <div class="form-group mb-2">
-                    <label class="form-label">Interface</label>
+                    <label class="form-label" for="node-prop-interface">Interface</label>
                     <select class="form-control form-control-sm" id="node-prop-interface">
                         <option value="">No interface</option>
                     </select>
                 </div>
+                <details class="mb-2" id="node-oid-panel" hidden>
+                    <summary>Custom OID metric</summary>
+                    <label class="form-label" for="node-oid">LibreNMS reading</label>
+                    <select class="form-control form-control-sm" id="node-oid" disabled></select>
+                    <div id="node-oid-fields" hidden>
+                        <label class="form-label" for="node-oid-label">Metric label</label>
+                        <input class="form-control form-control-sm" id="node-oid-label" maxlength="40">
+                        <label class="form-label" for="node-oid-unit">Units</label>
+                        <input class="form-control form-control-sm" id="node-oid-unit" maxlength="20">
+                        <label class="form-label" for="node-oid-scale">Multiply reading by</label>
+                        <input type="number" step="any" class="form-control form-control-sm" id="node-oid-scale">
+                        <small>Uses the value already scaled by LibreNMS.</small>
+                    </div>
+                </details>
                 <div class="form-group mb-2">
                     <label class="form-label" for="node-prop-color">Fill Color</label>
                     <input type="color" class="form-control form-control-sm" id="node-prop-color"

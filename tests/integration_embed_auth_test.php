@@ -76,6 +76,8 @@ try {
     ];
     checkEmbed(embedRequest('/plugin/WeathermapNG/api/maps/' . $map->id . '/export', $cookies)->getStatusCode() === 200,
         'control: the session cookie authenticates on an existing session route');
+    checkEmbed(embedRequest('/plugin/WeathermapNG/api/device/1/custom-oids', $cookies)->getStatusCode() === 403,
+        'ordinary users cannot browse device custom OIDs');
     $token = 'test-token+/&=?#' . $tag;
     foreach ([null, $token] as $configured) {
         config(['weathermapng.security.embed_token' => $configured]);
