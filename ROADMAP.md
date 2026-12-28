@@ -2,7 +2,7 @@
 
 Where WeathermapNG is going, what already ships, and what remains open.
 
-Current release: **v1.19.0**. Last reviewed v1.19.0 (2026-12-26).
+Current release: **v1.19.0**. Last reviewed v1.19.0 (2026-12-27).
 Changes after the tag are listed under [Unreleased](CHANGELOG.md#unreleased).
 
 ## Contents
@@ -41,7 +41,7 @@ Shipped:
 - Viewport culling for large-map pan/zoom performance
 - Node CPU/memory utilization overlay in the embed view
 - RRD graph hover popups and click-through to LibreNMS device/port pages
-- CLI commands for map create/list/export/discover
+- [CLI commands](docs/CLI.md) to create, list, export and populate maps
 - JSON and legacy `.conf` import/export
 - Embed API token auth for sessionless consumers, with Grafana IFrame docs
 - Map lifecycle webhooks with optional HMAC signatures
@@ -61,6 +61,11 @@ Shipped:
 Unreleased on `main`:
 
 - [Custom OID readings](docs/EMBED.md#custom-oid-metrics) on device-backed nodes.
+- [JSON update checks](docs/INSTALL.md#json-output-for-monitoring) for monitoring jobs.
+- [CLI listings and exports](docs/CLI.md) preserve literal formatting tags.
+  Listings count nodes and links in SQL. Exports reject malformed map IDs.
+- Editing a node keeps its saved interface while the port list loads or if the
+  port is unavailable.
 
 The next phase focuses on historical playback, saved views and scheduled reports.
 
@@ -88,8 +93,7 @@ Everything in this section is unshipped. Items move to
 ### Future
 
 - [ ] **Saved views per user** — save named index filters (tags, favorites,
-  search) per LibreNMS user. Favorites are on `main`; saved views are not
-  implemented.
+  search) per LibreNMS user. The existing favorites filter is available in stable releases.
 - [ ] **Historical playback** — timeline scrubber, play/pause controls, and
   speed adjustment, using the existing `RRDTool` time-range reads.
 - [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
@@ -516,7 +520,7 @@ Want to help? Check out:
 2. **Historical playback and reports**: RRD time-range playback and scheduled
    NOC-wall snapshots.
 3. **Export formats**: Visio/draw.io if requested.
-4. **Additional metrics**: direct path measurements and custom OIDs.
+4. **Direct path measurements** between devices.
 5. **Multi-user editing**: presence, conflict resolution, and edit locking.
 6. **Rendering above 300 nodes**: the WebGL engine work.
 7. **Integration**: API v2, plugin ecosystem, and external data sources.

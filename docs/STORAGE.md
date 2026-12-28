@@ -8,8 +8,10 @@ install or update. If your site requires a clean schema check, you can move
 the six tables to a dedicated database on the same server. The tradeoff is
 that you must back up and restore both databases together.
 
-Run commands from the LibreNMS directory as the LibreNMS user. Start here
-to see the current location and exact row counts without changing anything.
+The storage command ships with v1.19.0 and later. On older versions, follow
+the [upgrade steps](INSTALL.md#upgrade-steps) first. Run commands from the
+LibreNMS directory as the LibreNMS user. Start with a read-only check of
+the database location and exact row counts.
 
 ```sh
 cd /opt/librenms
@@ -74,7 +76,9 @@ php html/plugins/WeathermapNG/verify-deployment.php
 php validate.php -g database
 ```
 
-Compare the counts and check for remaining warnings. Restart long-running
+Compare the counts and check for remaining warnings. Use
+[`./lnms weathermapng:list-maps`](CLI.md#list-maps) to compare the node and
+link counts for individual maps. Restart long-running
 workers and refresh PHP workers before reopening access. Open an existing
 map and check its links, favorites and history. The plugin keeps using the
 LibreNMS connection for transactions. Devices, ports, users, settings and

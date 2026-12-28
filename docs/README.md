@@ -1,7 +1,9 @@
 # WeathermapNG documentation
 
 Find the page for the task at hand. The [project README](../README.md) is a
-short overview; everything else lives here.
+short overview. These guides follow `main`. For the exact instructions that
+shipped with an installation, select its release tag in GitHub's branch menu.
+See [Unreleased](../CHANGELOG.md#unreleased) for changes since the last tag.
 
 ## Start here
 
@@ -14,6 +16,7 @@ short overview; everything else lives here.
 | Page | Scope |
 |------|-------|
 | [Embed viewer](EMBED.md) | Iframe embedding and query parameters, live updates, kiosk/NOC wall mode, drill-down, embed tokens, PNG and SVG export. |
+| [CLI commands](CLI.md) | List and export maps, create a map and populate it from LibreNMS discovery data. |
 | [API](API.md) | Every route with method, auth tier, and payload shape, including [health and metrics routes](API.md#health-and-metrics-routes) and the error shape. |
 
 ## Operate

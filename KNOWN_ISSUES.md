@@ -32,8 +32,8 @@ on the same server. This is optional and requires backing up both databases.
 ### Large maps use Canvas 2D
 
 Rendering targets typical LibreNMS topologies (hundreds of nodes). Above that,
-the embed degrades rather than switching engines: viewport culling, a
-1500-particle cap, and hidden secondary labels below 0.6 zoom
+the viewer limits drawing to the viewport, caps particles at 1500 and hides
+secondary labels below 0.6 zoom
 ([performance notes](docs/PERFORMANCE.md), [embed behavior](docs/EMBED.md#degradation--performance)).
 
 ## Feature limits
@@ -50,6 +50,13 @@ Map versions snapshot the fields the versioning model records. Older snapshots
 can lack settings that newer versions record; the compare view marks missing
 historical fields instead of inventing values
 ([versioning](docs/VERSIONING.md)).
+
+### Legacy export over HTTP
+
+On v1.19.0 and `main`, requesting `?format=conf` from the map export route
+fails because the controller declares a JSON return type for a plain-text
+response. Use the [CLI export](docs/CLI.md#export-one-map) for legacy files.
+The HTTP route still supports JSON.
 
 ### Legacy `.conf` import is not exhaustive
 
@@ -76,8 +83,8 @@ JSON exports cannot restore an installation
 
 - **No flow particles above 1500 links.** The budget reports zero per-link
   particles rather than exceeding the cap; labels still render.
-- **Product of a closed tab.** Live SSE views reconnect automatically; a
-  backgrounded tab pauses updates until it becomes visible.
+- **Background tabs.** Hiding a viewer pauses rendering and live updates.
+  Returning to the tab resumes the stream or polling.
 - **Docker file sessions.** The official image keeps sessions in its ephemeral
   filesystem; users may need to log in again after the app container is recreated
   ([Docker notes](docs/INSTALL.md#docker-stable-installation)).
