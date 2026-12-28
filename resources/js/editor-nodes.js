@@ -241,7 +241,92 @@ function addNode() {
     populateNodeProperties(newNode);
 }
 
+// Load choices only when an administrator expands the panel. A late response
+// must never populate a different node or a newly selected device.
+function populateCustomOid(node) {
+    const panel = document.getElementById('node-oid-panel');
+    const select = document.getElementById('node-oid');
+    const fields = document.getElementById('node-oid-fields');
+    const label = document.getElementById('node-oid-label');
+    const unit = document.getElementById('node-oid-unit');
+    const scale = document.getElementById('node-oid-scale');
+    panel.hidden = !node?.deviceId;
+    panel.ontoggle = null;
+    if (panel.hidden) return;
+
+    const device = node.deviceId;
+    const current = () => S.selectedNode === node && node.deviceId === device && panel.ontoggle === load;
+    function render() {
+        const mapping = nodeMetaObject(node).custom_oid;
+        fields.hidden = !mapping;
+        label.value = mapping?.label || '';
+        unit.value = mapping?.unit || '';
+        scale.value = mapping?.scale ?? 1;
+    }
+
+    function setMapping(mapping) {
+        saveState();
+        if (mapping) nodeMetaObject(node).custom_oid = mapping;
+        else delete nodeMetaObject(node).custom_oid;
+        render();
+    }
+
+    for (const input of [label, unit, scale]) {
+        input.onchange = () => {
+            if (!current()) return;
+            if (!label.value.trim() || !Number.isFinite(scale.valueAsNumber) || scale.valueAsNumber <= 0) {
+                WMNGToast.warning('Enter a metric label and a positive multiplier.');
+                render();
+                return;
+            }
+            setMapping({ id: Number(select.value), label: label.value.trim(), unit: unit.value.trim(), scale: scale.valueAsNumber });
+        };
+    }
+
+    async function load() {
+        if (!panel.open) return;
+        select.disabled = true;
+        select.replaceChildren(new Option('Loading…', ''));
+        fields.hidden = true;
+        try {
+            const response = await fetch(S.uris.device + '/' + device + '/custom-oids');
+            if (!response.ok) throw new Error();
+            const choices = (await response.json()).map(item => ({ ...item, id: Number(item.id) }));
+            if (!current()) return;
+            const saved = nodeMetaObject(node).custom_oid;
+            select.replaceChildren(new Option(choices.length || saved ? 'None' : 'No custom OIDs on this device', ''));
+            for (const choice of choices) {
+                const title = choice.label || 'Custom OID';
+                select.add(new Option(title + ' (' + choice.type + ', #' + choice.id + ')', choice.id));
+            }
+            if (saved) {
+                if (!choices.some(choice => choice.id === saved.id)) {
+                    select.add(new Option('Unavailable (#' + saved.id + ')', saved.id));
+                }
+                select.value = String(saved.id);
+            }
+            select.disabled = !choices.length && !saved;
+            select.onchange = () => {
+                if (!current()) return;
+                const choice = choices.find(item => item.id === Number(select.value));
+                setMapping(choice ? {
+                    id: choice.id,
+                    label: Array.from(choice.label?.trim() || 'OID ' + choice.id).slice(0, 40).join(''),
+                    unit: choice.unit || '',
+                    scale: 1,
+                } : null);
+            };
+            render();
+        } catch {
+            if (current()) select.replaceChildren(new Option('Lookup failed. Reopen to retry.', ''));
+        }
+    }
+    panel.ontoggle = load;
+    if (panel.open) load();
+}
+
 function populateNodeProperties(node) {
+    populateCustomOid(node);
     const card = document.getElementById('node-properties-card');
     const label = document.getElementById('node-prop-label');
 
@@ -280,6 +365,7 @@ function populateNodeProperties(node) {
     const viewBtn = document.getElementById('node-view-device-btn');
     if (viewBtn) viewBtn.style.display = node.deviceId ? 'inline-block' : 'none';
 
+    loadInterfacesForNode(node);
     populateNodeStyleControls(node);
 }
 
@@ -295,10 +381,16 @@ function openNodeDeviceAutocomplete() {
     if (!search.dataset.acReady) {
         search.dataset.acReady = '1';
         initDeviceAutocomplete('node-device-search', 'node-device-ac-results', function (device) {
+            if (!S.selectedNode) return;
+            if (Number(S.selectedNode.deviceId) !== Number(device.device_id)) {
+                saveState();
+                S.selectedNode.interfaceId = null;
+                delete nodeMetaObject(S.selectedNode).custom_oid;
+            }
             S.selectedNode.deviceId = device.device_id;
+            populateCustomOid(S.selectedNode);
             S.selectedNode.deviceName = deviceName(device);
             S.selectedNode.status = device.status || null;
-            S.selectedNode.interfaceId = null;
             const devHidden = document.getElementById('node-prop-device');
             const devName = document.getElementById('node-prop-device-name');
             if (devHidden) devHidden.value = device.device_id;
@@ -313,33 +405,37 @@ function openNodeDeviceAutocomplete() {
     }
 }
 
-function loadInterfacesForNode(node) {
-    const intSel = document.getElementById('node-prop-interface');
-    if (!intSel) return;
+async function loadInterfacesForNode(node) {
+    const select = document.getElementById('node-prop-interface');
+    if (!select) return;
 
-    intSel.innerHTML = '<option value="">No interface</option>';
-    intSel.onchange = function () {
-        node.interfaceId = this.value ? parseInt(this.value, 10) : null;
-        renderEditor();
-        renderNodesList();
-        markUnsaved();
+    const device = node.deviceId;
+    const saved = node.interfaceId;
+    select.replaceChildren(new Option('No interface', ''));
+    if (saved) select.add(new Option('Saved port #' + saved, saved, true, true));
+    select.disabled = !device && !saved;
+    select.onchange = () => {
+        saveState();
+        node.interfaceId = Number(select.value) || null;
     };
-    if (!node.deviceId) return;
+    if (!device) return;
 
-    fetch(S.uris.device + '/' + node.deviceId + '/ports')
-        .then(r => {
-            if (!r.ok) { console.warn('Failed to load interfaces: HTTP ' + r.status); return { ports: [] }; }
-            return r.json();
-        })
-        .then(data => {
-            (data.ports || []).forEach(port => {
-                const opt = document.createElement('option');
-                opt.value = port.port_id;
-                opt.textContent = port.ifName || `Port ${port.port_id}`;
-                if (node.interfaceId == port.port_id) opt.selected = true;
-                intSel.appendChild(opt);
-            });
-        });
+    try {
+        const response = await fetch(S.uris.device + '/' + device + '/ports');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const { ports } = await response.json();
+        if (S.selectedNode !== node || node.deviceId !== device) return;
+        select.replaceChildren(new Option('No interface', ''));
+        for (const port of ports) {
+            select.add(new Option(port.ifName || 'Port ' + port.port_id, port.port_id));
+        }
+        if (node.interfaceId) {
+            select.value = String(node.interfaceId);
+            if (!select.value) select.add(new Option('Saved port #' + node.interfaceId, node.interfaceId, true, true));
+        }
+    } catch (error) {
+        console.warn('Failed to load interfaces', error);
+    }
 }
 
 function saveSelectedNode() {
@@ -350,13 +446,14 @@ function saveSelectedNode() {
     const node = S.selectedNode;
     const label = document.getElementById('node-prop-label').value.trim();
     const deviceId = document.getElementById('node-prop-device').value || null;
-    const ifaceId = document.getElementById('node-prop-interface').value || null;
+    // A pending or unavailable port lookup must not clear the saved interface.
+    const ifaceId = node.interfaceId;
     const payload = {
         label: label,
         device_id: deviceId ? parseInt(deviceId, 10) : null,
         // Merge the loaded meta so unknown keys (style overrides, sub_map_id,
         // tooltip, ...) survive the PATCH — the server replaces meta wholesale.
-        meta: { ...nodeMetaObject(node), interface_id: ifaceId ? parseInt(ifaceId, 10) : null },
+        meta: { ...nodeMetaObject(node), interface_id: ifaceId || null },
     };
     fetch(S.uris.map + '/' + S.mapId + '/node/' + node.dbId, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() }, body: JSON.stringify(payload)

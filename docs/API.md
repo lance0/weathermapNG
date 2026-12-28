@@ -146,6 +146,14 @@ update time. LibreNMS can retain individual values across failed checks.
 At 100% loss, `latency_ms` is null even if a prior RTT remains stored.
 See [ping display and configuration](EMBED.md#ping-latency-and-packet-loss).
 
+A node can optionally store `meta.custom_oid` as
+`{"id":42,"label":"Power","unit":"kW","scale":0.001}`. Use a positive integer
+LibreNMS custom OID ID belonging to that device, a label up to 40 characters,
+optional units up to 20 characters and a positive multiplier (default `1`).
+The initial viewer, live JSON and SSE include `metrics.custom_oid` as
+`{"label":"Power","unit":"kW","value":1.25}` only for a usable reading.
+[Display and freshness](EMBED.md#custom-oid-metrics) apply to all three.
+
 ### Map JSON payload
 
 `GET /api/maps/{map}/json` and `export?format=json` both return the model
@@ -406,6 +414,7 @@ counts for the whole page in two batched queries.
 |--------|------|------|---------|
 | `GET` | `/plugin/WeathermapNG/api/devices` | Admin | Device list or autocomplete. |
 | `GET` | `/plugin/WeathermapNG/api/device/{id}/ports` | Admin | Ports for one device. |
+| `GET` | `/plugin/WeathermapNG/api/device/{id}/custom-oids` | Admin | Active custom OIDs for one device, as an array of `id`, `label`, `unit` and `type` objects. |
 
 Both accept `?q=` (device hostname or `sysName` for the first, port name or
 `ifIndex` for the second; case-insensitive substring). Device autocomplete

@@ -5,7 +5,7 @@
  *
  * Run inside the librenms-dev container:
  *   docker exec -u librenms librenms-dev php \
-     /opt/librenms/html/plugins/WeathermapNG/tests/integration_node_label_invariant_test.php
+ *     /opt/librenms/html/plugins/WeathermapNG/tests/integration_node_label_invariant_test.php
  *
  * Exercises the node-label normalization invariant end-to-end through the
  * real HTTP kernel (FormRequest validation and route binding run): all
@@ -15,12 +15,8 @@
  * removals (CreateLinkRequest, CreateNodeRequest, MapCacheService,
  * autoSave) stay removed.
  *
- * Middleware is swapped in-process only: VerifyCsrfToken → passthrough,
- * the `auth` alias → an injector that sets the admin user on the guard
- * per request (no real browser session needed).
- *
- * Fixtures are collision-safe (unique map name per run); cleanup deletes
- * by tracked map ID in the finally block.
+ * Creates a temporary administrator in a transaction and rolls back all
+ * fixture data. Requests use the normal session and CSRF middleware.
  *
  * Exits 0 on success, 1 on failure.
  */
@@ -28,59 +24,58 @@
 require '/opt/librenms/vendor/autoload.php';
 $app = require '/opt/librenms/bootstrap/app.php';
 
+use App\Models\User;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Http\Request;
-use LibreNMS\Plugins\WeathermapNG\Models\Map;
+use Illuminate\Support\Facades\DB;
 use LibreNMS\Plugins\WeathermapNG\Models\Node;
-use LibreNMS\Plugins\WeathermapNG\Models\Link;
 use LibreNMS\Plugins\WeathermapNG\Services\NodeLabelNormalizer;
 
-// Swap middleware so synthetic kernel requests authenticate without a
-// real browser session: VerifyCsrfToken → passthrough (no 419), and the
-// `auth` alias → an injector that sets the admin user on the guard for
-// each request (so auth()->user() resolves inside requireAdmin()).
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-$app->forgetInstance(\Illuminate\Contracts\Http\Kernel::class);
-$app->bind(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, fn () => new class { public function handle($r, $n) { return $n($r); } });
-$app->bind(\Illuminate\Auth\Middleware\Authenticate::class, function () {
-    return new class {
-        public function handle($request, $next) {
-            $guard = auth()->guard('web');
-            if (method_exists($guard, 'setUser')) {
-                $guard->setUser(\App\Models\User::find(1));
-            }
-            return $next($request);
-        }
-    };
+set_exception_handler(static function (Throwable $error): never {
+    fwrite(STDERR, 'FAIL: ' . $error->getMessage() . "\n");
+    exit(1);
 });
-
 $failures = [];
 function pass(string $msg): void { echo "PASS: $msg\n"; }
 function fail(string $msg): void { global $failures; $failures[] = $msg; echo "FAIL: $msg\n"; }
 function check($cond, string $msg): void { ($cond ? 'pass' : 'fail')($msg); }
 
-/** Dispatch a request through the HTTP kernel with an authenticated admin. */
-function dispatch(string $method, string $uri, array $body = null): array {
-    $app = app();
-    $request = Request::create("http://localhost$uri", $method,
-        $body ?? [], [], [], [
-            'HTTP_HOST' => 'localhost',
-            'SERVER_NAME' => 'localhost',
-        ]);
-    $request->headers->set('Accept', 'application/json');
-    $kernel = $app->make(\Illuminate\Contracts\Http\Kernel::class);
-    $response = $kernel->handle($request);
-    $status = $response->getStatusCode();
-    $content = $response->getContent();
-    $json = json_decode($content, true);
-    return [$status, $json ?: $content, $response];
-}
-
-$mapIdsToDelete = [];
-
+DB::beginTransaction();
 try {
-    // Unique-per-run map name so a failed prior run can't adopt or delete
-    // unrelated records. Cleanup deletes by tracked map ID only.
     $runTag = bin2hex(random_bytes(4));
+    $admin = new User(['username' => 'wmng-labels-' . $runTag, 'auth_type' => 'mysql', 'enabled' => true]);
+    $admin->setPassword(bin2hex(random_bytes(16)));
+    $admin->save();
+    $admin->assignRole('admin');
+    // A database rollback cannot recall a lifecycle notification.
+    config([
+        'librenms.install' => false,
+        'weathermapng.webhook_urls' => '',
+        'weathermapng.webhooks.urls' => [],
+    ]);
+
+    $session = app('session')->driver();
+    $session->start();
+    auth()->guard('web')->login($admin);
+    $token = $session->token();
+    $session->save();
+    $name = config('session.cookie');
+    $encrypter = app('encrypter');
+    $cookie = $encrypter->encrypt(CookieValuePrefix::create($name, $encrypter->getKey()) . $session->getId(), false);
+    $dispatch = static function (string $method, string $uri, array $body) use ($token, $name, $cookie): array {
+        auth()->forgetGuards();
+        $request = Request::create("http://localhost$uri", $method, $body, [$name => $cookie]);
+        $request->headers->set('Accept', 'application/json');
+        $request->headers->set('X-CSRF-TOKEN', $token);
+        $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        $content = $response->getContent();
+
+        return [$response->getStatusCode(), json_decode($content, true) ?? $content];
+    };
+
     $mapName = "smoke-test-$runTag-map";
 
     // ----- PR #27: dead FormRequest removal sanity -----
@@ -99,7 +94,7 @@ try {
     catch (\InvalidArgumentException $e) { pass('normalizeOrThrow("<b></b>") throws InvalidArgumentException'); }
 
     // ----- Create a test map through the kernel (POST /plugin/WeathermapNG/map) -----
-    [$status, $json] = dispatch('POST', '/plugin/WeathermapNG/map', [
+    [$status, $json] = $dispatch('POST', '/plugin/WeathermapNG/map', [
         'name' => $mapName,
         'title' => 'Smoke Test Today',
     ]);
@@ -108,17 +103,16 @@ try {
         fail("create map returned $status: " . (is_string($json) ? substr($json, 0, 200) : json_encode($json)));
         throw new \RuntimeException('cannot continue without a map');
     }
-    $mapIdsToDelete[] = $mapId;
     pass("created test map id=$mapId via kernel (status=$status)");
 
     // ----- PR #28: single-node create with HTML-only label → 422 -----
-    [$status, $json] = dispatch('POST', "/plugin/WeathermapNG/map/$mapId/node", [
+    [$status, $json] = $dispatch('POST', "/plugin/WeathermapNG/map/$mapId/node", [
         'label' => '<b></b>', 'x' => 10, 'y' => 20,
     ]);
     check($status === 422, "single-node create with <b></b> label → 422 (got $status)");
 
     // ----- PR #28: single-node create with normal label → 2xx + normalized -----
-    [$status, $json] = dispatch('POST', "/plugin/WeathermapNG/map/$mapId/node", [
+    [$status, $json] = $dispatch('POST', "/plugin/WeathermapNG/map/$mapId/node", [
         'label' => '  <b>Router-A</b>  ', 'x' => 10, 'y' => 20,
     ]);
     check(in_array($status, [200, 201], true), "single-node create with normal label → 2xx (got $status)");
@@ -131,7 +125,7 @@ try {
         'single-node label normalized to "Router-A" in DB');
 
     // ----- PR #28: single-node update with HTML-only label → 422 -----
-    [$status, $json] = dispatch('PATCH', "/plugin/WeathermapNG/map/$mapId/node/$nodeAId", [
+    [$status, $json] = $dispatch('PATCH', "/plugin/WeathermapNG/map/$mapId/node/$nodeAId", [
         'label' => '<i></i>',
     ]);
     check($status === 422, "single-node update with <i></i> label → 422 (got $status)");
@@ -140,7 +134,7 @@ try {
         'failed update left stored label unchanged ("Router-A")');
 
     // ----- PR #28: single-node update with valid HTML label → 2xx + normalized -----
-    [$status, $json] = dispatch('PATCH', "/plugin/WeathermapNG/map/$mapId/node/$nodeAId", [
+    [$status, $json] = $dispatch('PATCH', "/plugin/WeathermapNG/map/$mapId/node/$nodeAId", [
         'label' => '  <b>Router-A-Updated</b>  ',
     ]);
     check(in_array($status, [200, 201], true), "single-node update with valid label → 2xx (got $status)");
@@ -148,7 +142,7 @@ try {
         'update normalized label to "Router-A-Updated" in DB');
 
     // ----- PR #28/#29: bulk save with empty-after-strip label → 422 -----
-    [$status, $json] = dispatch('POST', "/plugin/WeathermapNG/api/maps/$mapId/save", [
+    [$status, $json] = $dispatch('POST', "/plugin/WeathermapNG/api/maps/$mapId/save", [
         'nodes' => [
             ['id' => $nodeAId, 'label' => 'Router-A', 'x' => 10, 'y' => 20],
             ['label' => '<script></script>', 'x' => 30, 'y' => 40],
@@ -158,7 +152,7 @@ try {
     check($status === 422, "bulk save with <script></script> label → 422 (got $status)");
 
     // ----- PR #28/#29: bulk save with all-valid labels → 2xx -----
-    [$status, $json] = dispatch('POST', "/plugin/WeathermapNG/api/maps/$mapId/save", [
+    [$status, $json] = $dispatch('POST', "/plugin/WeathermapNG/api/maps/$mapId/save", [
         'nodes' => [
             ['label' => '  <b>Router-B</b>  ', 'x' => 100, 'y' => 200],
             ['label' => 'Router-C', 'x' => 300, 'y' => 400],
@@ -192,14 +186,9 @@ try {
         'embed JS uses humanBits AND Σ for node rate label (PR #25)');
 
 } finally {
-    // Cleanup: delete tracked test maps and their nodes/links (by ID).
-    foreach ($mapIdsToDelete as $id) {
-        if ($id) {
-            Link::where('map_id', $id)->delete();
-            Node::where('map_id', $id)->delete();
-            Map::where('id', $id)->delete();
-            echo "CLEANUP: deleted map id=$id and its nodes/links\n";
-        }
+    DB::rollBack();
+    if (isset($session)) {
+        $session->invalidate();
     }
 }
 

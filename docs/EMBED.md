@@ -87,6 +87,25 @@ By default, updates older than 15 minutes disappear on the next refresh.
 Set `weathermapng.ping_max_age` in seconds to suit the polling interval, or
 set it to `0` to turn off ping lookups while keeping CPU and memory.
 
+## Custom OID metrics
+
+Select a device-backed node in the editor and expand **Custom OID metric**.
+Pick a reading already collected for that device. The label and units start
+with the LibreNMS description and unit. Set a positive multiplier if needed,
+then save the map. For example, use `0.001` and `kW` to display watts as
+kilowatts. Choose **None** to remove the reading.
+
+The viewer shows the value below the node and in the hover tooltip. The
+`metrics=0` option hides it. A map refresh reads the stored LibreNMS value
+without sending an SNMP request. LibreNMS has already applied any divisor,
+multiplier or conversion. A counter shows its stored total, not a rate.
+
+Readings disappear on the next refresh if missing, future-dated or older
+than 15 minutes. Set `weathermapng.custom_oid_max_age` in seconds to adjust
+the limit, or use `0` to turn off lookups. Freshness uses the LibreNMS row's
+`lastupdate`. Edits can refresh that timestamp, and some pollers store zero
+on an invalid reply. The map displays a stored zero as zero.
+
 ## Exports
 
 Open **Export options** in the embed toolbar or **Actions → Export PNG, SVG

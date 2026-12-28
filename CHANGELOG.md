@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Show one [LibreNMS custom OID reading](docs/EMBED.md#custom-oid-metrics)
+  per device-backed node with a configurable label, units and multiplier.
+
 ### Fixed
 
+- Applying a node edit keeps the saved interface even if the port list is
+  still loading or the port is unavailable.
 - CLI map exports and JSON listings preserve literal console formatting
   tags. Invalid map IDs no longer select a different map by numeric prefix.
 
