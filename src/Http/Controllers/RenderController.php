@@ -9,6 +9,7 @@ use LibreNMS\Plugins\WeathermapNG\AdminCheck;
 use LibreNMS\Plugins\WeathermapNG\Services\NodeDataService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -91,31 +92,31 @@ class RenderController
         ));
     }
 
-    public function export(Map $map, Request $request): JsonResponse
+    public function export(Map $map, Request $request): JsonResponse|Response
     {
-        $format = $request->get('format', 'json');
-
-        if ($format === 'json') {
-            $map->load(['nodes', 'links']);
-            // Strip CR/LF, quotes, backslashes, and path separators so the
-            // map name cannot inject response headers or traverse paths.
-            $safeName = preg_replace('/[\r\n"\0\\\\\/]+/', '_', $map->name ?? 'map');
-            $safeName = trim($safeName, " \t._-") ?: 'map';
-            return response()->json($map->toJsonModel())
-                           ->header('Content-Disposition', 'attachment; filename="' . $safeName . '.json"');
+        $format = $request->query('format', 'json');
+        if (!in_array($format, ['json', 'conf'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unsupported export format. Use json or conf.',
+            ], 422);
         }
 
-        if ($format === 'conf') {
-            $map->load(['nodes', 'links']);
-            $safeName = preg_replace('/[\r\n"\0\\\\\/]+/', '_', $map->name ?? 'map');
-            $safeName = trim($safeName, " \t._-") ?: 'map';
-            $conf = (new LegacyConfService())->toConf($map);
+        $map->load(['nodes', 'links']);
+        // Strip CR/LF, quotes, backslashes, and path separators so the
+        // map name cannot inject response headers or traverse paths.
+        $safeName = preg_replace('/[\r\n"\0\\\\\/]+/', '_', $map->name ?? 'map');
+        $safeName = trim($safeName, " \t._-") ?: 'map';
 
-            return response($conf, 200, [
+        if ($format === 'conf') {
+            return response((new LegacyConfService())->toConf($map), 200, [
                 'Content-Type' => 'text/plain; charset=UTF-8',
                 'Content-Disposition' => 'attachment; filename="' . $safeName . '.conf"',
             ]);
         }
+
+        return response()->json($map->toJsonModel())
+            ->header('Content-Disposition', 'attachment; filename="' . $safeName . '.json"');
     }
 
     public function import(Request $request): JsonResponse

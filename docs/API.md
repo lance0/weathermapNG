@@ -467,15 +467,16 @@ Comparison of versions from different maps returns `422`.
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| `GET` | `/plugin/WeathermapNG/api/maps/{map}/export` | Session | Download map JSON. For legacy `.conf`, use [CLI export](CLI.md#export-one-map). |
+| `GET` | `/plugin/WeathermapNG/api/maps/{map}/export` | Session | Download a map as JSON (default) or legacy `.conf`. |
 | `POST` | `/plugin/WeathermapNG/api/import` | Admin | Import a `.json` or `.conf` file. |
 
-Export sets an attachment filename based on the map name:
+Export sets an attachment filename based on the map name.
 
-- `?format=json` returns the [map JSON payload](#map-json-payload) with
-  `Content-Disposition: attachment; filename="<name>.json"`.
-- `?format=conf` fails on v1.19.0 and `main` due to a
-  [response type mismatch](../KNOWN_ISSUES.md#legacy-export-over-http).
+- Omit `format` or use `?format=json` for the [map JSON payload](#map-json-payload)
+  as `<name>.json`.
+- On `main`, `?format=conf` downloads `<name>.conf` as `text/plain; charset=UTF-8`.
+  Unsupported formats return HTTP 422 without an attachment.
+  On v1.19.0, use the [CLI workaround](../KNOWN_ISSUES.md#legacy-export-over-http).
 
 For shell access, see [list maps](CLI.md#list-maps) and
 [export one map](CLI.md#export-one-map). CLI output to stdout adds a final

@@ -53,10 +53,10 @@ historical fields instead of inventing values
 
 ### Legacy export over HTTP
 
-On v1.19.0 and `main`, requesting `?format=conf` from the map export route
-fails because the controller declares a JSON return type for a plain-text
-response. Use the [CLI export](docs/CLI.md#export-one-map) for legacy files.
-The HTTP route still supports JSON.
+On v1.19.0, requesting `?format=conf` from the map export route fails.
+Use the [CLI export](docs/CLI.md#export-one-map) for legacy files.
+JSON downloads still work. The [HTTP fix](docs/API.md#export-and-import)
+is on `main` and has not shipped in a release yet.
 
 ### Legacy `.conf` import is not exhaustive
 

@@ -74,8 +74,26 @@ try {
         'live' => '/plugin/WeathermapNG/api/maps/' . $map->id . '/live',
         'sse' => '/plugin/WeathermapNG/api/maps/' . $map->id . '/sse?interval=1&max=5',
     ];
-    checkEmbed(embedRequest('/plugin/WeathermapNG/api/maps/' . $map->id . '/export', $cookies)->getStatusCode() === 200,
-        'control: the session cookie authenticates on an existing session route');
+    $export = '/plugin/WeathermapNG/api/maps/' . $map->id . '/export';
+    foreach (['', '?format=json'] as $query) {
+        $response = embedRequest($export . $query, $cookies);
+        checkEmbed($response->getStatusCode() === 200
+            && $response->headers->get('Content-Disposition') === 'attachment; filename="' . $map->name . '.json"'
+            && (json_decode($response->getContent(), true)['id'] ?? null) === $map->id,
+            "session export$query downloads the requested map as JSON");
+    }
+    $response = embedRequest($export . '?format=conf', $cookies);
+    checkEmbed($response->getStatusCode() === 200
+        && $response->headers->get('Content-Type') === 'text/plain; charset=UTF-8'
+        && $response->headers->get('Content-Disposition') === 'attachment; filename="' . $map->name . '.conf"'
+        && str_starts_with($response->getContent(), "[global]\n")
+        && str_contains($response->getContent(), 'label "Auth fixture"'),
+        'session export downloads a plain-text .conf with the map node');
+    foreach (['format=csv', 'format[]=conf'] as $query) {
+        $response = embedRequest($export . '?' . $query, $cookies);
+        checkEmbed($response->getStatusCode() === 422 && !$response->headers->has('Content-Disposition'),
+            "export rejects $query without sending an attachment");
+    }
     checkEmbed(embedRequest('/plugin/WeathermapNG/api/device/1/custom-oids', $cookies)->getStatusCode() === 403,
         'ordinary users cannot browse device custom OIDs');
     $token = 'test-token+/&=?#' . $tag;
