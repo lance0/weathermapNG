@@ -24,6 +24,10 @@
                     <p class="wmng-subtitle">Real-time network topology visualization with live traffic data</p>
                 </div>
                 <div class="wmng-header-actions">
+                    <button type="button" class="btn btn-outline-secondary" id="open-saved-views"
+                            aria-haspopup="dialog" aria-controls="saved-views">
+                        <i class="far fa-bookmark" aria-hidden="true"></i> Saved views
+                    </button>
                     <button type="button" class="btn btn-outline-secondary" data-toggle="modal" data-target="#importMapModal"
                             aria-label="Import map from file">
                         <i class="fas fa-file-import" aria-hidden="true"></i> Import
@@ -38,20 +42,16 @@
 
         <!-- Controls Bar -->
         <div class="wmng-controls">
-            <div class="wmng-stats">
-                <div class="wmng-stats-item">
-                    <i class="fas fa-map" aria-hidden="true"></i>
-                    <strong id="map-count">{{ count($maps) }}</strong> maps
-                </div>
-                <div class="wmng-stats-item">
-                    <i class="fas fa-project-diagram" aria-hidden="true"></i>
-                    <strong>{{ $maps->sum(fn($m) => $m->nodes_count ?? $m->nodes()->count()) }}</strong> nodes
-                </div>
-                <div class="wmng-stats-item">
-                    <i class="fas fa-link" aria-hidden="true"></i>
-                    <strong>{{ $maps->sum(fn($m) => $m->links_count ?? $m->links()->count()) }}</strong> links
-                </div>
+            <div class="wmng-stats" role="status" aria-atomic="true">
+                @foreach(['map' => count($maps), 'node' => $maps->sum('nodes_count'), 'link' => $maps->sum('links_count')] as $item => $count)
+                    <div class="wmng-stats-item">
+                        <i class="fas fa-{{ $item === 'node' ? 'project-diagram' : $item }}" aria-hidden="true"></i>
+                        <strong id="{{ $item }}-count">{{ $count }}</strong>
+                        <span>{{ $count == 1 ? $item : $item . 's' }}</span>
+                    </div>
+                @endforeach
             </div>
+            <button type="button" class="btn btn-link" id="reset-view" hidden>Reset view</button>
             <div class="wmng-filters">
                 <input type="text" class="form-control" id="map-search" placeholder="Search maps..." aria-label="Search maps">
                 <select class="form-control" id="map-filter" aria-label="Sort maps">
@@ -226,6 +226,38 @@
             </button>
         </div>
     </div>
+
+<dialog id="saved-views" aria-labelledby="saved-views-title">
+    <div class="view-row">
+        <h2 id="saved-views-title">Saved views</h2>
+        <button type="button" class="btn btn-link" id="close-saved-views" aria-label="Close saved views">
+            <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div id="saved-views-content">
+        <p>Save filters and sort order to your LibreNMS account.</p>
+        <form id="save-view-form">
+            <strong>Current view</strong>
+            <p id="current-view-summary"></p>
+            <div class="view-row">
+                <label for="view-name" class="sr-only">View name</label>
+                <input type="text" class="form-control" id="view-name" maxlength="40" required autocomplete="off"
+                       aria-describedby="current-view-summary" placeholder="View name">
+                <button type="submit" class="btn btn-primary">Save view</button>
+            </div>
+        </form>
+        <p role="alert" id="saved-views-error"></p>
+        <p role="status" id="saved-views-status"></p>
+        <ul id="saved-views-list"></ul>
+    </div>
+    <div id="delete-view-confirmation" hidden>
+        <p id="delete-view-prompt"></p>
+        <div class="view-row">
+            <button type="button" class="btn btn-link" id="cancel-delete-view" aria-describedby="delete-view-prompt">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirm-delete-view" aria-describedby="delete-view-prompt">Delete view</button>
+        </div>
+    </div>
+</dialog>
 
 <!-- Create Map Modal -->
 <div class="modal fade" id="createMapModal" tabindex="-1" role="dialog" aria-labelledby="createMapModalTitle">
@@ -404,6 +436,7 @@
         map: '{{ url("plugin/WeathermapNG/map") }}',
         importApi: '{{ url("plugin/WeathermapNG/api/import") }}',
         templates: '{{ url("plugin/WeathermapNG/templates") }}',
+        views: '{{ route("weathermapng.views.index") }}',
         editorBase: '{{ url("plugin/WeathermapNG/editor") }}',
     };
     if (window.WMNG && typeof WMNG.ensureUiHelpers === 'function') {
@@ -414,5 +447,6 @@
     }
 </script>
 <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/topology-preview.js') }}"></script>
+<script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/saved-views.js') }}"></script>
 <script src="{{ \LibreNMS\Plugins\WeathermapNG\Asset::url('js/index-app.js') }}"></script>
 @endsection

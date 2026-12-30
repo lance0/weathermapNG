@@ -60,6 +60,8 @@ Shipped:
 
 Unreleased on `main`:
 
+- [Saved map views](docs/API.md#saved-views) for each LibreNMS user, including
+  search, tag, favorites and sort order.
 - [Custom OID readings](docs/EMBED.md#custom-oid-metrics) on device-backed nodes.
 - [JSON update checks](docs/INSTALL.md#json-output-for-monitoring) for monitoring jobs.
 - [CLI listings and exports](docs/CLI.md) preserve literal formatting tags.
@@ -67,7 +69,7 @@ Unreleased on `main`:
 - Editing a node keeps its saved interface while the port list loads or if the
   port is unavailable.
 
-The next phase focuses on historical playback, saved views and scheduled reports.
+The next phase focuses on historical playback and scheduled reports.
 
 ## Roadmap principles
 
@@ -92,8 +94,6 @@ Everything in this section is unshipped. Items move to
 
 ### Future
 
-- [ ] **Saved views per user** — save named index filters (tags, favorites,
-  search) per LibreNMS user. The existing favorites filter is available in stable releases.
 - [ ] **Historical playback** — timeline scrubber, play/pause controls, and
   speed adjustment, using the existing `RRDTool` time-range reads.
 - [ ] **Diagram interchange** — Visio/draw.io output if demand justifies the work.
@@ -515,15 +515,13 @@ Want to help? Check out:
 
 ### Priority areas
 
-1. **Saved views and dashboard organization**: per-user saved index filters
-   alongside favorites.
-2. **Historical playback and reports**: RRD time-range playback and scheduled
+1. **Historical playback and reports**: RRD time-range playback and scheduled
    NOC-wall snapshots.
-3. **Export formats**: Visio/draw.io if requested.
-4. **Direct path measurements** between devices.
-5. **Multi-user editing**: presence, conflict resolution, and edit locking.
-6. **Rendering above 300 nodes**: the WebGL engine work.
-7. **Integration**: API v2, plugin ecosystem, and external data sources.
+2. **Export formats**: Visio/draw.io if requested.
+3. **Direct path measurements** between devices.
+4. **Multi-user editing**: presence, conflict resolution, and edit locking.
+5. **Rendering above 300 nodes**: the WebGL engine work.
+6. **Integration**: API v2, plugin ecosystem, and external data sources.
 
 ## Feedback
 

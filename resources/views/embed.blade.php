@@ -16,7 +16,7 @@
                     <i class="fas fa-arrow-left"></i> All Maps
                 </a>
                 <span style="color:#adb5bd;">|</span>
-                <span style="font-weight:500;">{{ $mapData['title'] ?? $mapData['name'] ?? 'Map' }}</span>
+                <span class="embed-nav-title" title="{{ $mapData['title'] ?? $mapData['name'] ?? 'Map' }}">{{ $mapData['title'] ?? $mapData['name'] ?? 'Map' }}</span>
             </div>
             <div class="embed-nav-right">
                 @if($demoMode ?? false)
@@ -43,16 +43,16 @@
         <div id="controls" class="embed-controls">
             <button type="button" id="toggle-transport" class="btn btn-light btn-sm" aria-label="Live update status">Live: loading…</button>
             <button type="button" id="toggle-flow" class="btn btn-primary btn-sm" aria-label="Toggle flow animation" title="Toggle flow animation"><i class="fas fa-water" aria-hidden="true"></i> Flow</button>
-            <div style="position:relative;">
-                <button type="button" id="viz-settings" class="btn btn-light btn-sm" aria-label="Visualization settings" title="Visualization settings"><i class="fas fa-cog" aria-hidden="true"></i></button>
-                <div id="viz-menu" class="embed-viz-menu">
+            <div id="viz-options">
+                <button type="button" id="viz-settings" class="btn btn-light btn-sm" aria-label="Visualization settings" title="Visualization settings" aria-expanded="false" aria-controls="viz-menu"><i class="fas fa-cog" aria-hidden="true"></i></button>
+                <div id="viz-menu" class="embed-viz-menu" hidden>
                     <div class="embed-viz-section">Flow Animation</div>
                     <div class="embed-viz-row">
-                        <label class="embed-viz-label">Particle Density: <span id="density-value">1.0</span></label>
+                        <label for="particle-density" class="embed-viz-label">Particle Density: <span id="density-value">1.0</span></label>
                         <input type="range" id="particle-density" min="0.5" max="2" step="0.1" value="1" style="width:100%;">
                     </div>
                     <div class="embed-viz-row">
-                        <label class="embed-viz-label">Particle Speed: <span id="speed-value">1.0</span></label>
+                        <label for="particle-speed" class="embed-viz-label">Particle Speed: <span id="speed-value">1.0</span></label>
                         <input type="range" id="particle-speed" min="0.5" max="2" step="0.1" value="1" style="width:100%;">
                     </div>
                 </div>

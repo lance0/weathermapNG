@@ -10,6 +10,54 @@ const php = code => execFileSync('docker', ['exec', '-u', 'librenms', 'librenms-
     ${code}
 `], { encoding: 'utf8' });
 
+async function checkEmbedLayout(page, id) {
+    const original = page.viewportSize();
+    const url = `${base}/plugin/WeathermapNG/embed/${id}?sse=0`;
+    await page.goto(url);
+    await page.locator('#breadcrumb-bar').waitFor();
+    // Exercise a title wider than a phone and the dynamically inserted zoom buttons.
+    await page.locator('.embed-nav-title').evaluate(el => { el.textContent = 'West coast network '.repeat(10); });
+    for (const width of [340, 480, 481, 640, 768, 851, 1024, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForFunction(width => document.getElementById('map-canvas').width === width, width);
+        const [nav, crumbs, controls, mini, map, overlay] = await Promise.all(
+            ['nav-bar', 'breadcrumb-bar', 'controls', 'minimap', 'map-canvas', 'overlay-canvas']
+                .map(selector => page.locator('#' + selector).boundingBox())
+        );
+        assert.ok(nav.y + nav.height <= crumbs.y && crumbs.y + crumbs.height <= controls.y,
+            'navigation, breadcrumbs and controls are separate at ' + width);
+        assert.equal(!!mini, width > 480);
+        if (mini) assert.ok(controls.x + controls.width <= mini.x, 'minimap clears toolbar at ' + width);
+        assert.deepEqual(map, { x: 0, y: 0, width, height: 800 });
+        assert.deepEqual(overlay, map);
+        const exportButton = await page.locator('#map-export').boundingBox();
+        assert.ok(exportButton.x + exportButton.width <= width);
+    }
+
+    await page.setViewportSize({ width: 340, height: 650 });
+    const settings = page.locator('#viz-settings');
+    await settings.click();
+    const panel = await page.locator('#viz-menu').boundingBox();
+    assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= 340, 'settings open on first click and fit');
+    await page.locator('#particle-density').click();
+    assert.equal(await settings.getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#viz-menu').isVisible(), false);
+
+    await page.goto(url + '&kiosk=1');
+    await page.locator('#breadcrumb-bar').waitFor();
+    assert.equal(await page.locator('#minimap').isVisible(), false);
+    await page.locator('#controls').waitFor({ state: 'hidden', timeout: 8000 });
+    assert.equal(await page.locator('#breadcrumb-bar').isVisible(), false);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#breadcrumb-bar').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#breadcrumb-bar').isVisible(), false);
+    assert.equal(await page.locator('#controls').isVisible(), false);
+    await page.setViewportSize(original);
+    console.log('PASS: responsive embed toolbar, minimap, breadcrumbs, settings and kiosk visibility');
+}
+
 // Exercise the same two-node map through both real Blade entry points.
 async function checkExports(page, id, editor) {
     const { readFileSync } = require('node:fs');
@@ -147,6 +195,7 @@ async function checkExports(page, id, editor) {
             page.locator('button[type=submit]').click(),
         ]);
         assert.ok(new URL(page.url()).pathname.endsWith(`/embed/${fixture.map}`));
+        await checkEmbedLayout(page, fixture.child);
         assert.equal((await page.goto(`${base}/plugin/WeathermapNG`)).status(), 200);
         // Chromium can evict response bodies across navigation. Check the actual
         // editor request and loaded graph, then read saved JSON through the API.
@@ -292,10 +341,14 @@ async function checkExports(page, id, editor) {
         const tokenPage = await tokenContext.newPage();
         tokenPage.on('pageerror', error => errors.push(error.message));
         const url = `${base}/plugin/WeathermapNG/embed/${fixture.map}?token=${encodeURIComponent(fixture.token)}&interval=1&max=5`;
-        const appStream = tokenPage.waitForResponse(r => r.url().includes(`/api/maps/${fixture.map}/sse`));
-        assert.equal((await tokenPage.goto(url)).status(), 200);
-        assert.equal((await appStream).status(), 200);
-        assert.equal(new URL((await appStream).url()).searchParams.get('token'), fixture.token);
+        // Observe both promises even if navigation fails, so closing the page
+        // can't produce an unhandled rejection before fixture cleanup.
+        const [appStream] = await Promise.all([
+            tokenPage.waitForResponse(r => r.url().includes(`/api/maps/${fixture.map}/sse`)),
+            tokenPage.goto(url).then(response => assert.equal(response.status(), 200)),
+        ]);
+        assert.equal(appStream.status(), 200);
+        assert.equal(new URL(appStream.url()).searchParams.get('token'), fixture.token);
         await tokenPage.waitForFunction(() => currentTransport === 'sse' && mapData.nodes.length > 0);
         const stream = await tokenPage.evaluate(() => new Promise((resolve, reject) => {
             const events = new EventSource(embedUrl(`${baseUrl}/plugin/WeathermapNG/api/maps/${mapId}/sse?interval=1&max=5`));

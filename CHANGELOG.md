@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Save named [map views](docs/API.md#saved-views) with search, tag,
+  favorites and sorting for your LibreNMS account. The index now counts
+  visible maps, nodes and links as you filter.
 - Show one [LibreNMS custom OID reading](docs/EMBED.md#custom-oid-metrics)
   per device-backed node with a configurable label, units and multiplier.
 - Use `./bin/check-update.php --json` for a read-only version comparison in
@@ -21,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep viewer controls clear of the minimap and breadcrumbs on narrow
+  screens. Visualization settings open on the first click, and unattended
+  kiosks hide their controls after 3.5 seconds.
 - [HTTP map exports](docs/API.md#export-and-import) now download legacy
   `.conf` files as plain text. Unsupported formats return HTTP 422.
 - Applying a node edit keeps the saved interface even if the port list is

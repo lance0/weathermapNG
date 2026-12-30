@@ -10,9 +10,17 @@
         width: 100vw;
         height: 100vh;
         position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        /* The map stays full-size. Its controls share a row below the actual
+           height of the navigation and any breadcrumb, even when they wrap. */
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto auto 1fr;
+        align-items: start;
+    }
+
+    #map-container > :is(.loading, .error) {
+        position: absolute;
+        inset: 0;
     }
 
     #map-canvas,
@@ -136,26 +144,31 @@
 
     /* Nav bar */
     .embed-nav-bar {
-        position: absolute; top: 0; left: 0; right: 0;
+        grid-area: 1 / 1 / 2 / -1;
         background: rgba(52,58,64,0.95); color: #fff;
         padding: 8px 16px; display: flex; justify-content: space-between;
         align-items: center; z-index: 1001; font-size: 13px;
     }
-    .embed-nav-left { display: flex; align-items: center; gap: 16px; }
-    .embed-nav-right { display: flex; align-items: center; gap: 12px; }
-    .embed-nav-link { color: #fff; text-decoration: none; display: flex; align-items: center; gap: 6px; }
+    .embed-nav-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .embed-nav-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    .embed-nav-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .embed-nav-link { color: #fff; text-decoration: none; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .embed-nav-edit { color: #ffc107; text-decoration: none; display: flex; align-items: center; gap: 6px; }
     .embed-nav-demo { background: #ffc107; color: #000; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }
 
     /* Controls bar */
     .embed-controls {
-        position: absolute; top: 55px; left: 10px; z-index: 1000;
+        grid-area: 3 / 1;
+        margin: 12px 10px 0;
+        position: relative; z-index: 1000;
         display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+        pointer-events: none;
     }
+    .embed-controls > * { pointer-events: auto; }
     .embed-viz-menu {
         position: absolute; top: 100%; left: 0; background: #fff;
         border: 1px solid #ccc; border-radius: 4px; padding: 10px;
-        min-width: 250px; display: none; margin-top: 4px;
+        width: min(272px, calc(100vw - 20px)); box-sizing: border-box; margin-top: 4px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.1);
     }
     .embed-viz-section { font-size: 12px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
@@ -204,7 +217,9 @@
 
     /* Minimap */
     .embed-minimap {
-        position: absolute; top: 55px; right: 10px;
+        grid-area: 3 / 2;
+        margin: 12px 10px 0 0;
+        z-index: 1;
         background: rgba(255,255,255,0.85); border: 1px solid #ddd; border-radius: 4px;
     }
 
@@ -213,19 +228,14 @@
         .embed-controls #map-export span { display: none; }
     }
     @media (max-width: 640px) {
-        .embed-nav-bar { flex-wrap: wrap; padding: 6px 10px; font-size: 12px; }
-        .embed-nav-left { gap: 8px; flex-wrap: wrap; }
+        .embed-nav-bar { flex-wrap: wrap; gap: 6px; padding: 6px 10px; font-size: 12px; }
+        .embed-nav-left { gap: 8px; }
         .embed-nav-right { gap: 8px; }
-        /* Push controls/minimap below the nav, which may wrap to 2 rows (~56px) */
-        .embed-controls { top: 74px; gap: 4px; }
-        .embed-minimap { top: 74px; }
+        .embed-controls { gap: 4px; }
         .embed-legend { font-size: 11px; padding: 4px 6px; }
     }
-    @media (max-width: 480px) {
-        .embed-minimap { display: none; }
-        .embed-controls { top: 80px; }
-    }
     /* Kiosk / NOC wall mode */
+    body.kiosk-mode:not(.show-chrome) .embed-breadcrumb,
     body.kiosk-mode .embed-nav-bar,
     body.kiosk-mode .embed-controls,
     body.kiosk-mode .embed-legend,
@@ -248,9 +258,11 @@
     body.kiosk-mode.show-chrome .status-bar {
         display: flex !important;
     }
-    body.kiosk-mode.show-chrome .embed-legend,
-    body.kiosk-mode.show-chrome #loading {
+    body.kiosk-mode.show-chrome .embed-legend {
         display: block !important;
+    }
+    @media (max-width: 480px) {
+        .embed-minimap, body.kiosk-mode.show-chrome .embed-minimap { display: none !important; }
     }
     .kiosk-exit {
         position: fixed;
@@ -274,10 +286,10 @@
     }
 
 .embed-breadcrumb {
-    position: absolute;
-    top: 40px;
-    left: 10px;
-    right: 10px;
+    grid-area: 2 / 1 / 3 / -1;
+    margin: 8px 10px 0;
+    white-space: nowrap;
+    overflow-x: auto;
     z-index: 1000;
     display: flex;
     align-items: center;
@@ -315,7 +327,6 @@
 
 @media (max-width: 640px) {
     .embed-breadcrumb {
-        top: 44px;
         font-size: 11px;
     }
 }

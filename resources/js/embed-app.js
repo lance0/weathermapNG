@@ -212,10 +212,7 @@ function embedUrl(path) {
     function syncOverlayCanvas() {
         // Both canvases are position:absolute at 0,0. Copy bitmap + CSS
         // size only — never pin left/top to a live layout measurement.
-        // Measuring while #loading is still an in-flow flex sibling
-        // shoves the overlay sideways by half the spinner width, and
-        // it stays stuck there after loading is hidden. That's what
-        // put flow dots ~29px off every link.
+        // The header can wrap or disappear without moving either origin.
         overlayCanvas.style.left = '0';
         overlayCanvas.style.top = '0';
         overlayCanvas.style.width = canvas.clientWidth + 'px';
@@ -230,8 +227,7 @@ function embedUrl(path) {
         overlayCanvas = document.getElementById('overlay-canvas');
         overlayCtx = overlayCanvas.getContext('2d');
 
-        // Hide the in-flow loader before measuring the container so it
-        // cannot offset the map canvas (or any leftover overlay math).
+        // Hide the loader before the first canvas measurement.
         document.getElementById('loading').style.display = 'none';
 
         const container = document.getElementById('map-container');
@@ -423,7 +419,6 @@ function embedUrl(path) {
 
         const body = document.body;
         body.classList.add('kiosk-mode');
-        body.classList.add('show-chrome');
 
         let activityTimer = null;
         const hideChrome = () => body.classList.remove('show-chrome');
@@ -433,6 +428,8 @@ function embedUrl(path) {
             activityTimer = window.setTimeout(hideChrome, 3500);
         };
 
+        // An unattended wall display may never send an initial input event.
+        showChrome();
         document.addEventListener('mousemove', showChrome);
         document.addEventListener('click', showChrome);
         document.addEventListener('touchstart', showChrome);
@@ -1407,15 +1404,22 @@ function embedUrl(path) {
         });
 
         // Visualization settings menu toggle
-        document.getElementById('viz-settings').addEventListener('click', (e) => {
-            e.stopPropagation();
-            const menu = document.getElementById('viz-menu');
-            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        const options = document.getElementById('viz-options');
+        const settings = document.getElementById('viz-settings');
+        const menu = document.getElementById('viz-menu');
+        function showSettings(open) {
+            menu.hidden = !open;
+            settings.setAttribute('aria-expanded', String(open));
+        }
+        settings.addEventListener('click', () => showSettings(menu.hidden));
+        document.addEventListener('click', event => {
+            if (!options.contains(event.target)) showSettings(false);
         });
-        
-        // Close menu when clicking outside
-        document.addEventListener('click', () => {
-            document.getElementById('viz-menu').style.display = 'none';
+        options.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || menu.hidden) return;
+            event.stopPropagation();
+            showSettings(false);
+            settings.focus();
         });
         
         document.getElementById('particle-density').addEventListener('input', (e) => {

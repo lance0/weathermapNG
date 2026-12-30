@@ -82,8 +82,9 @@ Any logged-in LibreNMS user can view maps and manage personal favorites.
 Editing maps, running lookups and accessing version history or detailed
 diagnostics require an administrator. See [access by route](docs/API.md#auth-tiers).
 
-**Unreleased on `main`** — [custom OID readings](docs/EMBED.md#custom-oid-metrics)
-and [JSON update checks](docs/INSTALL.md#json-output-for-monitoring) are available
+**Unreleased on `main`** — [saved map views](docs/API.md#saved-views),
+[custom OID readings](docs/EMBED.md#custom-oid-metrics) and
+[JSON update checks](docs/INSTALL.md#json-output-for-monitoring) are available
 for testing. The quick start installs the latest stable release.
 
 ## Tasks
