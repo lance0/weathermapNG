@@ -67,8 +67,8 @@ class UIEmbedKioskTest extends TestCase
         // where Escape clears the timer and toggles, and everything else calls showChrome().
         $this->assertSame(
             1,
-            substr_count($this->content, "addEventListener('keydown'"),
-            'Only one keydown listener should be registered in kiosk mode'
+            substr_count($this->content, "document.addEventListener('keydown'"),
+            'Only one document keydown listener should be registered in kiosk mode'
         );
         $this->assertMatchesRegularExpression(
             "/if \(e\.key === 'Escape'\) \{[^}]+body\.classList\.toggle\('show-chrome'\);[^}]+return;[^}]+\}\s+showChrome\(\);/s",

@@ -166,10 +166,19 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   start disabled and dash-animation offsets stop advancing. Use the Flow button
   to enable them. The map stays fully readable.
 
+## Viewer controls
+
+On `main`, the toolbar wraps below the navigation and breadcrumbs. The minimap
+has its own space on the right and stays hidden at widths of 480 px or less.
+Use **Visualization settings** to adjust particle density and speed. Click
+outside the panel or press **Esc** with focus inside it to close it.
+
 ## Kiosk mode
 
-`?kiosk=1` hides navigation, controls, legend, minimap, and status chrome.
-Mouse movement or any key reveals the chrome for 3.5 seconds; `Esc` toggles it.
+`?kiosk=1` hides navigation, controls, legend, minimap and status.
+Mouse movement, touch or a key press reveals the controls for 3.5 seconds.
+**Esc** toggles them. On `main`, the timer starts at page load even on
+unattended displays, and the breadcrumb hides with the other controls.
 An **Exit Kiosk** button in the bottom-right clears `kiosk` and `cycle` from the
 URL.
 

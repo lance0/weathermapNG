@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep viewer controls clear of the minimap and breadcrumbs on narrow
+  screens. Visualization settings open on the first click, and unattended
+  kiosks hide their controls after 3.5 seconds.
 - [HTTP map exports](docs/API.md#export-and-import) now download legacy
   `.conf` files as plain text. Unsupported formats return HTTP 422.
 - Applying a node edit keeps the saved interface even if the port list is
