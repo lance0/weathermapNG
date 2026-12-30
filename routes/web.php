@@ -12,6 +12,7 @@ use LibreNMS\Plugins\WeathermapNG\Http\Controllers\HealthController;
 use LibreNMS\Plugins\WeathermapNG\Http\Controllers\InstallController;
 use LibreNMS\Plugins\WeathermapNG\Http\Controllers\LookupController;
 use LibreNMS\Plugins\WeathermapNG\Http\Controllers\PageController;
+use LibreNMS\Plugins\WeathermapNG\Http\Controllers\SavedViewController;
 
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('plugin/WeathermapNG/install', [InstallController::class, 'index'])->name('weathermapng.install');
@@ -42,8 +43,12 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::delete('plugin/WeathermapNG/map/{map}/link/{link}', [MapLinkController::class, 'delete'])->name('weathermapng.link.delete');
     Route::post('plugin/WeathermapNG/map/{map}/link', [MapLinkController::class, 'create'])->name('weathermapng.link.create');
 
-    // Per-user favorites: any authenticated user, no admin gate.
+    // Personal settings: any authenticated user, no admin gate.
     Route::post('plugin/WeathermapNG/map/{map}/favorite', [MapFavoriteController::class, 'toggle'])->name('weathermapng.map.favorite');
+    Route::get('plugin/WeathermapNG/api/views', [SavedViewController::class, 'index'])->name('weathermapng.views.index');
+    Route::post('plugin/WeathermapNG/api/views', [SavedViewController::class, 'store'])->name('weathermapng.views.store');
+    Route::delete('plugin/WeathermapNG/api/views/{id}', [SavedViewController::class, 'destroy'])
+        ->where('id', '[0-9a-f]{16}')->name('weathermapng.views.destroy');
 
     // Map versioning
     Route::get('plugin/WeathermapNG/api/maps/{map}/versions', [MapVersionController::class, 'index'])->name('weathermapng.versions.index');

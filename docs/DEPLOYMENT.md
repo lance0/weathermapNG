@@ -126,7 +126,7 @@ anything else aborts with `403`.
 |---|---|---|
 | Public probe | Unauthenticated | `/health`, `/ready`, `/live`. |
 | Authenticated read | Any LibreNMS user | Map index, editor, view, embed, JSON, live data, SSE, export, and template list/show. |
-| Per-user write | Any authenticated user | Favorite toggle on `/map/{map}/favorite`. |
+| Personal settings | Any authenticated user | Favorite toggle on `/map/{map}/favorite` and [saved views](API.md#saved-views) on `/api/views` (unreleased). |
 | Admin read | Administrator | Device, port and custom OID lookups, map version endpoints, `health/detailed`, `health/stats`, `metrics`, and `diagnostics`. |
 | Admin write | Administrator | Map, node, and link create/update/delete, full-map save, import, auto-discovery, template mutations, creating a map from a template, and the install runner. |
 | Embed token | Bearer token or `?token=` | `/embed/{map}`, `/api/maps/{map}/json`, `/api/maps/{map}/live`, and `/api/maps/{map}/sse`. Tokens authorize nothing else. |

@@ -120,6 +120,7 @@ local equivalent:
 npm install --no-save --prefix /tmp/wmng-browser playwright@1.62.1
 /tmp/wmng-browser/node_modules/.bin/playwright install chromium
 NODE_PATH=/tmp/wmng-browser/node_modules just visual-compare http://localhost:8000
+NODE_PATH=/tmp/wmng-browser/node_modules node tests/saved-views-browser.cjs http://localhost:8000
 ```
 
 `just visual-compare` compares against `tests/screenshots/*.png`. Regenerate
@@ -155,7 +156,7 @@ registers routes and views and publishes the `MenuEntry` and `Settings` hooks.
 Routes live in `routes/web.php`; that file is the authoritative route list.
 
 Follow the [route access rules](docs/API.md#auth-tiers). Any logged-in user
-can view maps and toggle personal favorites. Use the shared `AdminCheck` trait
+can view maps and manage personal favorites and saved views. Use the shared `AdminCheck` trait
 for other writes and for privileged reads such as device lookups, version
 history and diagnostics. It accepts `hasGlobalAdmin()`, `isAdmin()`,
 `level >= 10` or `hasRole('admin')`.
@@ -195,7 +196,7 @@ CI runs these workflows:
 | Workflow | Coverage |
 |----------|----------|
 | [CI](.github/workflows/ci.yml) | PHP lint, version metadata, PHPUnit on PHP 8.2/8.3/8.4, PHPUnit in the LibreNMS image, security scan, docs validation |
-| [Embed Authentication](.github/workflows/embed-auth.yml) | LibreNMS HTTP/browser regression, embed auth, node labels, CLI listing and export, favorites, version restore, install lifecycle, Node suites and screenshots |
+| [Embed Authentication](.github/workflows/embed-auth.yml) | LibreNMS HTTP/browser regression, embed auth, node labels, CLI listing and export, favorites, saved views, version restore, install lifecycle, Node suites and screenshots |
 | [Installation Tests](.github/workflows/installation-tests.yml) | Installer scripts, Compose validation, Composer registration, native VM upgrades and scheduled LibreNMS smoke tests |
 | [Release](.github/workflows/release.yml) | On `v*` tags: full suite, version metadata, changelog extraction, GitHub release and archives |
 

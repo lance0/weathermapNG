@@ -31,7 +31,7 @@ Out of scope: vulnerabilities in LibreNMS itself, the LibreNMS Docker image, or 
 
 - The three public probes (`/health`, `/ready`, `/live`) require no login. Other routes use the LibreNMS session unless a supported read route accepts an embed token.
 - Any authenticated user can view all maps. Map changes, device lookups, version history, installation and detailed diagnostics require a LibreNMS administrator.
-- Per-user map favorites are the one non-admin mutation: they change only the caller's own row.
+- Any logged-in user can change their own favorites and saved views. The session determines whose settings are read and written.
 - An embed token (`WEATHERMAPNG_EMBED_TOKEN`) authorizes only the embed, JSON, live, and SSE read routes.
 - Do not expose the plugin checkout's `output/` directory, configuration overrides, or logs as static content.
 

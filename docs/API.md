@@ -3,8 +3,8 @@
 Every HTTP route the plugin registers, the auth tier that guards it, and the
 request/response shapes used by the editor, embed viewer, and CLI.
 
-The tables cover all 48 routes in [routes/web.php](../routes/web.php) on
-`main`. The v1.19.0 release has 47 routes and omits the custom OID lookup.
+The tables cover all 51 routes in [routes/web.php](../routes/web.php) on
+`main`. The v1.19.0 release has 47 routes and omits saved views and the custom OID lookup.
 Check the installed routes from the LibreNMS root.
 
 ```bash
@@ -19,15 +19,15 @@ php artisan route:list | grep -i weathermapng
 | Tier | Routes | Enforced by |
 |------|--------|-------------|
 | Public | `health`, `ready`, `live` | No middleware. Payloads carry no version, path, or configuration detail. |
-| Session | Index/editor/view pages, export, template reads, favorite toggle | LibreNMS `web` + `auth`; any logged-in user. |
+| Session | Index/editor/view pages, export, template reads, favorite toggle, saved views | LibreNMS `web` + `auth`; any logged-in user. |
 | Session or embed token | `embed`, `json`, `live`, `sse` | `EmbedTokenAuth`: `Authorization: Bearer` or `?token=`, otherwise the full `web` + `auth` stack. |
-| Admin | Installer, 22 of the 23 write routes, lookups, versions, detailed health, diagnostics | `AdminCheck::requireAdmin()` → `abort(403)`. |
+| Admin | Installer, 22 of the 25 write routes, lookups, versions, detailed health, diagnostics | `AdminCheck::requireAdmin()` → `abort(403)`. |
 
 `requireAdmin()` accepts `hasGlobalAdmin()`, `isAdmin()`, a LibreNMS
 `level >= 10`, or `hasRole('admin')`.
 
 There is no per-map ownership: any logged-in user can read any map. All write
-routes require admin except the per-user [favorite toggle](#favorites).
+routes require admin except personal [favorites](#favorites) and [saved views](#saved-views).
 
 ## Route index
 
@@ -40,6 +40,7 @@ routes require admin except the per-user [favorite toggle](#favorites).
 | [Nodes](#nodes) | 4 | Admin |
 | [Links](#links) | 4 | Admin |
 | [Favorites](#favorites) | 1 | Session |
+| [Saved views](#saved-views) | 3 | Session |
 | [Lookups](#lookups) | 3 | Admin |
 | [Templates](#templates) | 6 | Session reads, admin writes |
 | [Versions](#versions) | 7 | Admin |
@@ -385,7 +386,7 @@ rather than clearing them.
 |--------|------|------|---------|
 | `POST` | `/plugin/WeathermapNG/map/{map}/favorite` | Session | Toggle the current user's favorite. |
 
-This is the only write route open to non-admins. It inserts or deletes only the
+The toggle inserts or deletes only the
 caller's row in `wmng_map_favorites`, so two users favorite the same map
 independently. The `(user_id, map_id)` unique key makes a repeated or
 concurrent request safe.
@@ -409,6 +410,48 @@ favorited the map. Failures:
 
 Rows are removed when the map is deleted. The index page reads star state and
 counts for the whole page in two batched queries.
+
+## Saved views
+
+Unreleased on `main`. On the map index, set your filters and sort order, open
+**Saved views**, enter a name and select **Save view**. Select a saved name to
+reapply it in any browser signed in to the same account. **Reset view** clears
+the filters and restores A–Z sorting. Deleting a view leaves the maps and
+favorites untouched.
+
+Views store filter settings. A favorites-only view follows your current stars.
+If a tag disappears, its view shows no matches until the tag returns or you
+clear the filter. The index reports counts for the visible maps.
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| `GET` | `/plugin/WeathermapNG/api/views` | Session | List your views as `{"views":[...]}`. |
+| `POST` | `/plugin/WeathermapNG/api/views` | Session | Save a view. Returns HTTP 201 and `{"view":{...}}` with an opaque `id`. |
+| `DELETE` | `/plugin/WeathermapNG/api/views/{id}` | Session | Delete one of your views. Returns `{"success":true}` or HTTP 404 if absent from your account. |
+
+Example POST body
+
+```json
+{
+  "name": "Favorite WAN routers",
+  "search": "router",
+  "tag": "wan",
+  "favorites": true,
+  "sort": "nodes-desc"
+}
+```
+
+`name` (1–40 characters), `favorites` (boolean) and `sort` are required.
+Choose `name-asc`, `name-desc`, `nodes-desc`, `links-desc` or `size-desc`.
+Omit `search` (up to 100 characters) or `tag` (up to 50 lowercase letters,
+digits, hyphens or underscores) to leave that filter off.
+
+Each account can keep 20 views with case-insensitively unique names.
+Each view uses one LibreNMS `users_prefs` row, even with separate map storage.
+The compact JSON array `[name,search,tag,favorites,sort]` must fit in 128
+characters including JSON escapes. Invalid values, overlong combinations,
+duplicates and attempts to exceed the limit return HTTP 422 without changing
+existing views.
 
 ## Lookups
 

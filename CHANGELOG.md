@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Save named [map views](docs/API.md#saved-views) with search, tag,
+  favorites and sorting for your LibreNMS account. The index now counts
+  visible maps, nodes and links as you filter.
 - Show one [LibreNMS custom OID reading](docs/EMBED.md#custom-oid-metrics)
   per device-backed node with a configurable label, units and multiplier.
 - Use `./bin/check-update.php --json` for a read-only version comparison in

@@ -307,6 +307,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const cards = Array.from(container.querySelectorAll('.map-card-col'));
     const total = cards.length;
+    const resetView = document.getElementById('reset-view');
 
     function getCardTags(card) {
         try {
@@ -339,22 +340,39 @@ document.addEventListener('DOMContentLoaded', function() {
         sorted.forEach(card => container.appendChild(card));
     }
 
+    function showCount(item, count) {
+        const value = document.getElementById(item + '-count');
+        const filtered = item === 'map' && count !== total;
+        value.textContent = filtered ? count + ' of ' + total : count;
+        value.nextElementSibling.textContent = (filtered ? total : count) === 1 ? item : item + 's';
+    }
+
     function applyFilter() {
         const query = searchInput.value.trim().toLowerCase();
         const selectedTag = tagFilter ? tagFilter.value.trim().toLowerCase() : '';
         const favoritesOnly = favoritesFilter ? favoritesFilter.value === 'favorites' : false;
         let visible = 0;
+        let nodes = 0;
+        let links = 0;
 
         cards.forEach(card => {
-            const text = `${card.dataset.name} ${card.dataset.title}`;
+            const text = `${card.dataset.name} ${card.dataset.title}`.toLowerCase();
             const textMatch = text.includes(query);
             const tagMatch = !selectedTag || getCardTags(card).includes(selectedTag);
             const favoriteMatch = !favoritesOnly || card.dataset.favorited === '1';
             const isMatch = textMatch && tagMatch && favoriteMatch;
             card.style.display = isMatch ? '' : 'none';
-            if (isMatch) visible += 1;
+            if (isMatch) {
+                visible += 1;
+                nodes += Number(card.dataset.nodes);
+                links += Number(card.dataset.links);
+            }
         });
 
+        showCount('map', visible);
+        showCount('node', nodes);
+        showCount('link', links);
+        resetView.hidden = !(query || selectedTag || favoritesOnly || filterSelect.value !== 'name-asc');
         const emptyState = document.getElementById('map-filter-empty');
         if (emptyState) {
             emptyState.style.display = total > 0 && visible === 0 ? '' : 'none';
@@ -364,6 +382,7 @@ document.addEventListener('DOMContentLoaded', function() {
     searchInput.addEventListener('input', applyFilter);
     filterSelect.addEventListener('change', function() {
         sortCards(this.value);
+        applyFilter();
     });
     if (tagFilter) {
         tagFilter.addEventListener('change', applyFilter);
@@ -373,16 +392,49 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     // The star toggle updates card state in place; keep the filter honest.
     document.addEventListener('wmng:favorites-changed', applyFilter);
+    resetView.addEventListener('click', () => {
+        applyView({});
+        searchInput.focus();
+    });
     const clearFilters = document.getElementById('clear-map-filters');
     if (clearFilters) {
         clearFilters.addEventListener('click', () => {
-            searchInput.value = '';
-            if (tagFilter) tagFilter.value = '';
-            if (favoritesFilter) favoritesFilter.value = '';
-            applyFilter();
+            applyView({ sort: filterSelect.value });
             searchInput.focus();
         });
     }
+
+    function applyView({ search = '', tag = '', favorites = false, sort = 'name-asc' }) {
+        searchInput.value = search;
+        if (tagFilter) {
+            // A tag can disappear between visits. Keep the filter restrictive
+            // and show the empty state instead of silently selecting All tags.
+            tagFilter.querySelector('[data-missing-tag]')?.remove();
+            tagFilter.value = tag;
+            if (tag && !tagFilter.value) {
+                const missing = new Option(tag + ' (unavailable)', tag, false, true);
+                missing.dataset.missingTag = '1';
+                tagFilter.add(missing);
+            }
+        }
+        if (favoritesFilter) favoritesFilter.value = favorites ? 'favorites' : '';
+        filterSelect.value = sort;
+        sortCards(sort);
+        applyFilter();
+    }
+
+    WMNG.initSavedViews({
+        url: WMNG_INDEX_URLS.views,
+        csrf: getCsrfToken,
+        sortOptions: filterSelect.options,
+        read: () => ({
+            search: searchInput.value.trim(),
+            tag: tagFilter?.value || '',
+            favorites: favoritesFilter?.value === 'favorites',
+            sort: filterSelect.value,
+        }),
+        apply: applyView,
+    });
 
     sortCards(filterSelect.value);
     applyFilter();

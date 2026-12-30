@@ -103,6 +103,9 @@ jobs:
       - name: Exercise first-run onboarding in Chromium
         run: NODE_PATH="$RUNNER_TEMP/wmng-browser/node_modules" node tests/onboarding-browser.cjs
 
+      - name: Exercise per-user saved map views in Chromium
+        run: NODE_PATH="$RUNNER_TEMP/wmng-browser/node_modules" node tests/saved-views-browser.cjs
+
       - name: Check bounded topology renderer and gallery previews
         run: |
           node tests/topology-preview-test.cjs
