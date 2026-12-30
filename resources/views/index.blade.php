@@ -234,20 +234,29 @@
             <i class="fas fa-times" aria-hidden="true"></i>
         </button>
     </div>
-    <p>Save filters and sort order to your LibreNMS account.</p>
-    <form id="save-view-form">
-        <strong>Current view</strong>
-        <p id="current-view-summary"></p>
+    <div id="saved-views-content">
+        <p>Save filters and sort order to your LibreNMS account.</p>
+        <form id="save-view-form">
+            <strong>Current view</strong>
+            <p id="current-view-summary"></p>
+            <div class="view-row">
+                <label for="view-name" class="sr-only">View name</label>
+                <input type="text" class="form-control" id="view-name" maxlength="40" required autocomplete="off"
+                       aria-describedby="current-view-summary" placeholder="View name">
+                <button type="submit" class="btn btn-primary">Save view</button>
+            </div>
+        </form>
+        <p role="alert" id="saved-views-error"></p>
+        <p role="status" id="saved-views-status"></p>
+        <ul id="saved-views-list"></ul>
+    </div>
+    <div id="delete-view-confirmation" hidden>
+        <p id="delete-view-prompt"></p>
         <div class="view-row">
-            <label for="view-name" class="sr-only">View name</label>
-            <input type="text" class="form-control" id="view-name" maxlength="40" required autocomplete="off"
-                   aria-describedby="current-view-summary" placeholder="View name">
-            <button type="submit" class="btn btn-primary">Save view</button>
+            <button type="button" class="btn btn-link" id="cancel-delete-view" aria-describedby="delete-view-prompt">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirm-delete-view" aria-describedby="delete-view-prompt">Delete view</button>
         </div>
-    </form>
-    <p role="alert" id="saved-views-error"></p>
-    <p role="status" id="saved-views-status"></p>
-    <ul id="saved-views-list"></ul>
+    </div>
 </dialog>
 
 <!-- Create Map Modal -->

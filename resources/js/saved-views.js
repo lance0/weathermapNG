@@ -7,9 +7,13 @@ window.WMNG.initSavedViews = function ({ url, csrf, sortOptions, read, apply }) 
     const list = document.getElementById('saved-views-list');
     const status = document.getElementById('saved-views-status');
     const error = document.getElementById('saved-views-error');
+    const content = document.getElementById('saved-views-content');
+    const confirmation = document.getElementById('delete-view-confirmation');
+    const cancel = document.getElementById('cancel-delete-view');
     const sortLabels = new Map(Array.from(sortOptions, option => [option.value, option.text]));
     let views = null;
     let busy = false;
+    let pendingDelete = null;
 
     function summary(view) {
         return [
@@ -44,14 +48,42 @@ window.WMNG.initSavedViews = function ({ url, csrf, sortOptions, read, apply }) 
             remove.textContent = 'Delete';
             remove.setAttribute('aria-label', 'Delete view ' + view.name);
             remove.addEventListener('click', () => {
-                if (window.confirm('Delete saved view “' + view.name + '”?')) {
-                    request('DELETE', view);
-                }
+                pendingDelete = { view, remove };
+                document.getElementById('delete-view-prompt').textContent = 'Delete saved view “' + view.name + '”?';
+                content.hidden = true;
+                confirmation.hidden = false;
+                cancel.focus();
             });
             row.append(select, remove);
             list.append(row);
         }
     }
+
+    function dismissConfirmation() {
+        confirmation.hidden = true;
+        content.hidden = false;
+        pendingDelete = null;
+    }
+
+    function cancelDelete() {
+        const { remove } = pendingDelete;
+        dismissConfirmation();
+        remove.focus();
+    }
+
+    cancel.addEventListener('click', cancelDelete);
+    dialog.addEventListener('cancel', event => {
+        if (!pendingDelete) return;
+        event.preventDefault();
+        cancelDelete();
+    });
+    dialog.addEventListener('close', dismissConfirmation);
+    document.getElementById('confirm-delete-view').addEventListener('click', () => {
+        const { view } = pendingDelete;
+        dismissConfirmation();
+        name.focus();
+        request('DELETE', view);
+    });
 
     async function request(method, view) {
         if (busy) return;

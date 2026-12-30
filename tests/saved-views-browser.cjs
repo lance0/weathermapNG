@@ -158,12 +158,26 @@ const api = async (page, method = 'GET', path = '', data) => {
         assert.ok((await visible()).includes(prefix + '-a'));
 
         await open.click();
-        page.once('dialog', prompt => prompt.dismiss());
-        await dialog.getByRole('button', { name: 'Delete view ' + name }).click();
+        const remove = dialog.getByRole('button', { name: 'Delete view ' + name });
+        const cancel = dialog.getByRole('button', { name: 'Cancel' });
+        await remove.click();
+        await dialog.getByText('Delete saved view “' + name + '”?', { exact: true }).waitFor();
+        assert.ok(await cancel.evaluate(button => button.matches(':focus')));
+        await page.keyboard.press('Escape');
+        assert.ok(await remove.evaluate(button => button.matches(':focus')));
+        await remove.click();
+        await cancel.click();
+        assert.ok(await remove.evaluate(button => button.matches(':focus')));
+        await remove.click();
+        await dialog.getByRole('button', { name: 'Close saved views' }).click();
+        await open.click();
+        await view.waitFor();
+        assert.equal(await cancel.isVisible(), false);
         assert.deepEqual((await api(page)).body.views, views);
-        page.once('dialog', prompt => prompt.accept());
-        await dialog.getByRole('button', { name: 'Delete view ' + name }).click();
+        await remove.click();
+        await dialog.getByRole('button', { name: 'Delete view', exact: true }).click();
         await dialog.getByText('View deleted.').waitFor();
+        assert.ok(await input.evaluate(field => field.matches(':focus')));
         assert.deepEqual((await api(page)).body.views, []);
         assert.equal((await api(other)).body.views.length, 1);
 

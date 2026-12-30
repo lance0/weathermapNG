@@ -162,6 +162,7 @@ border-color: var(--idx-input-border);
 color: var(--idx-text);
 }
 #saved-views .btn-link { color: var(--idx-accent); }
+#delete-view-prompt { overflow-wrap: anywhere; }
 #saved-views-error:empty, #saved-views-status:empty { margin: 0; }
 #saved-views-error:not(:empty) {
 background: #f8d7da;
